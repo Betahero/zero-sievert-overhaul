@@ -6,7 +6,7 @@ import colorsys, json, os, re, sys, struct, zlib
 GD = sys.argv[1]
 NAMES = sys.argv[2] if len(sys.argv) > 2 else '-'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods')
-VER = 'v0.4.0'
+VER = 'v0.4.1'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -138,7 +138,7 @@ BLUEPRINTS = {
 KIT_PRICE = 5000      # Machined Gun Parts, sold by traders only
 KIT_SHARE = 0.7       # share of the item's value a craft costs in parts
 KIT_TRADERS = {'bar':8,'faction1':12,'crimson_trader_1':12}
-LOOT_KEY = 'H'        # hold it over items in an open container to pick them up
+LOOT_KEY = 'H'        # hold it over items in an open container to pick them up; players can change it in the game
 # chest: min, max, uncommon, rare, epic, legendary
 CHESTS = {
  'wood_box':(1,3,45,18,6,0.5),'cabinet':(2,5,40,18,7,1),'bag':(4,7,40,20,9,2),'tool_box':(4,6,35,15,8,0.6),
@@ -629,17 +629,87 @@ zso_pick_up = func(_loot) {
     }
 }
 
+zso_letters = ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"]
+zso_loot_key = "%s"
+zso_box_open = false
+zso_asking = false
+zso_bag_hover = false
+zso_taken_key = false
+
 -- "other inventory" is an open container or body. The stash and traders have names of their own, so they are left alone.
 EventAssignFunction("inventory_item_hover",func(_loot,_where) {
     if ( _where == "other inventory" ) {
         zso_hovered = _loot
+    }
+    if ( _where == "player inventory" ) {
+        zso_bag_hover = true
+    }
+})
+
+EventAssignFunction("container_opened",func(_chest,_id,_first) {
+    -- The key is kept per player and per save.
+    zso_loot_key = FileDataRead("zso_loot_key","%s")
+    zso_box_open = true
+    zso_asking = false
+})
+
+-- The key button, under the container's grid. The game's own settings menu can't be given new rows.
+EventAssignFunction("draw_gui",func() {
+    if ( zso_box_open ) {
+        if ( InventoryIsOpen() == false ) {
+            zso_box_open = false
+            zso_asking = false
+            return
+        }
+        let _x = MouseGuiX()
+        let _y = MouseGuiY()
+        let _over = _x >= 1208 and _x <= 1720 and _y >= 936 and _y <= 974
+        if ( MouseCheckButtonPressed(mb_left) ) {
+            zso_asking = _over and zso_asking == false
+            zso_taken_key = false
+        }
+        if ( zso_asking ) {
+            let _n = 0
+            while ( _n < ArrayLength(zso_letters) ) {
+                let _letter = zso_letters[_n]
+                if ( KeyboardCheckPressed(Ord(_letter)) ) {
+                    -- By default these three close the container or open another screen.
+                    if ( _letter == "F" or _letter == "J" or _letter == "M" ) {
+                        zso_taken_key = true
+                    } else {
+                        zso_loot_key = _letter
+                        FileDataWrite("zso_loot_key",_letter)
+                        zso_asking = false
+                        _n = ArrayLength(zso_letters)
+                    }
+                }
+                _n += 1
+            }
+        }
+        let _text = "Hold " + zso_loot_key + " to loot. Click to change key"
+        if ( zso_bag_hover and KeyboardCheck(Ord(zso_loot_key)) ) {
+            _text = "Ctrl+click puts an item in"
+        }
+        if ( zso_asking ) {
+            _text = "Press a letter, or click to cancel"
+            if ( zso_taken_key ) {
+                _text = "The game uses that one. Press another"
+            }
+        }
+        zso_bag_hover = false
+        let _shade = "#292423"
+        if ( _over or zso_asking ) {
+            _shade = "#4A403C"
+        }
+        DrawRectangle(1208,936,1720,974,_shade,1)
+        DrawText(1464,955,_text,"#E2E2E2",1,1,fa_center,fa_middle)
     }
 })
 
 ObjectAddScript("obj_player","step_normal_event",func(_player) {
     let _loot = zso_hovered
     zso_hovered = undefined
-    if ( KeyboardCheck(Ord("%s")) ) {
+    if ( KeyboardCheck(Ord(zso_loot_key)) and zso_asking == false ) {
         if ( _loot != undefined and InventoryIsOpen() ) {
             if ( _loot != zso_no_room and _loot.quantity > 0 ) {
                 zso_pick_up(_loot)
@@ -650,7 +720,7 @@ ObjectAddScript("obj_player","step_normal_event",func(_player) {
     }
 })
 ShowDebugMessage("[ZS Overhaul] loot loaded")
-''' % (crow, LOOT_KEY)}
+''' % (crow, LOOT_KEY, LOOT_KEY)}
 
 s = '-- ZS Overhaul: Survival\n' + API + '\n-- Hunger and thirst fall more slowly in raids.\n'
 s += ''.join('StatDrainSet("%s",%s,"raid")\n' % x for x in DRAIN.items())

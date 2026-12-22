@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.4.0, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.4.1, for ZERO Sievert 1.5.1)
 
 Install: copy the five folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -7,7 +7,10 @@ Blueprints: keep one in your backpack or stash, then craft at the hideout workbe
 The blueprint is not used up. Machined Gun Parts are sold by the traders.
 
 Hold H with a container or body open and move the mouse over items to pick them up (part of the Loot folder).
+To use another key, open any container, click the bar under its grid and press a letter. It is kept per save.
+It only picks up: mods have no safe way to put items into a container. Ctrl+click or double-click does that in the normal game.
 
+New in v0.4.1: the loot key can be changed.
 New in v0.4.0: hold H to loot.
 New in v0.3.2: the new mutants keep their colours in every pose, and the Alpha Wolf fights alone instead of running away.
 New in v0.3.1: fixes the crash when learning a blueprint, and recipes that never showed at the workbench.
