@@ -51,6 +51,54 @@ zso_mutants = [
 ]
 zso_howl_timer = -1
 zso_venom_left = 0
+zso_fall_x = 0
+zso_fall_y = 0
+
+-- For each new mutant: pairs of a normal sprite and its recoloured copy.
+zso_skins = {}
+let _pose = func(_type,_from,_to) {
+    if ( _to != -1 ) {
+        if ( StructExists(zso_skins,_type) == false ) {
+            StructSet(zso_skins,_type,[])
+        }
+        ArrayPush(StructGet(zso_skins,_type),[SpriteGet(_from),_to])
+    }
+}
+let _swaps = []
+_swaps = [["#968177","#C3CBD0"],["#7A6560","#95A4AB"],["#5F4C4B","#6C7F89"],["#B0A18B","#F3F5F6"],["#453738","#4E5C63"],["#4C423D","#5A6B73"],["#3E3431","#48555C"],["#312726","#374146"],["#5A5247","#6E828B"]]
+_pose("zso_howler","s_ghoul_idle",SpriteFromKey("zso_howler_idle"))
+_pose("zso_howler","s_ghoul_move",SpriteFromKey("zso_howler_move"))
+_pose("zso_howler","s_ghoul_attack1",SpriteCreateRecoloured("zso_howler_s_ghoul_attack1",SpriteGet("s_ghoul_attack1"),_swaps))
+_swaps = [["#968177","#63A832"],["#7A6560","#4D8822"],["#5F4C4B","#3B681A"],["#B0A18B","#86BF5E"],["#453738","#2B4C13"],["#4C423D","#315716"],["#3E3431","#274611"],["#312726","#1E350D"],["#5A5247","#3C6A1B"]]
+_pose("zso_bloater","s_ghoul_idle",SpriteFromKey("zso_bloater_idle"))
+_pose("zso_bloater","s_ghoul_move",SpriteFromKey("zso_bloater_move"))
+_pose("zso_bloater","s_ghoul_attack1",SpriteCreateRecoloured("zso_bloater_s_ghoul_attack1",SpriteGet("s_ghoul_attack1"),_swaps))
+_swaps = [["#506275","#A8313B"],["#2B3545","#5C1B20"],["#B3C2CA","#F28C94"],["#333E4A","#6A1F25"],["#1C222C","#3B1115"],["#727B80","#D63E4B"]]
+_pose("zso_blood_blink","s_blink_idle",SpriteFromKey("zso_blood_blink_idle"))
+_pose("zso_blood_blink","s_blink_run",SpriteFromKey("zso_blood_blink_move"))
+_pose("zso_blood_blink","s_blink_attack1",SpriteCreateRecoloured("zso_blood_blink_s_blink_attack1",SpriteGet("s_blink_attack1"),_swaps))
+_swaps = [["#3A4450","#9B634B"],["#1C232D","#503326"],["#282F37","#6B4434"],["#14181F","#37231B"],["#859AA9","#FEFEFE"],["#6C8294","#E5D0C7"],["#4A5965","#BB846D"]]
+_pose("zso_alpha_wolf","s_lupo_idle1",SpriteFromKey("zso_alpha_wolf_idle"))
+_pose("zso_alpha_wolf","s_lupo_run",SpriteFromKey("zso_alpha_wolf_move"))
+_pose("zso_alpha_wolf","s_lupo_a1",SpriteCreateRecoloured("zso_alpha_wolf_s_lupo_a1",SpriteGet("s_lupo_a1"),_swaps))
+_pose("zso_alpha_wolf","s_lupo_a2",SpriteCreateRecoloured("zso_alpha_wolf_s_lupo_a2",SpriteGet("s_lupo_a2"),_swaps))
+_pose("zso_alpha_wolf","s_lupo_eat",SpriteCreateRecoloured("zso_alpha_wolf_s_lupo_eat",SpriteGet("s_lupo_eat"),_swaps))
+_pose("zso_alpha_wolf","s_lupo_idle2",SpriteCreateRecoloured("zso_alpha_wolf_s_lupo_idle2",SpriteGet("s_lupo_idle2"),_swaps))
+_pose("zso_alpha_wolf","s_lupo_ringhio",SpriteCreateRecoloured("zso_alpha_wolf_s_lupo_ringhio",SpriteGet("s_lupo_ringhio"),_swaps))
+_pose("zso_alpha_wolf","s_lupo_sleep",SpriteCreateRecoloured("zso_alpha_wolf_s_lupo_sleep",SpriteGet("s_lupo_sleep"),_swaps))
+_pose("zso_alpha_wolf","s_lupo_ululato",SpriteCreateRecoloured("zso_alpha_wolf_s_lupo_ululato",SpriteGet("s_lupo_ululato"),_swaps))
+_swaps = [["#382D36","#205529"],["#5B4F58","#379045"],["#211A20","#133218"],["#262225","#173D1E"],["#5A565A","#399749"]]
+_pose("zso_venom_spider","s_enemy_spider_idle",SpriteFromKey("zso_venom_spider_idle"))
+_pose("zso_venom_spider","s_enemy_spider_move",SpriteFromKey("zso_venom_spider_move"))
+_swaps = [["#7B4B3B","#4F5A64"],["#603B2E","#3E464F"],["#422920","#2B3136"],["#8E5744","#5B6874"],["#321F18","#202529"],["#36231D","#24292E"],["#241F1D","#1D2125"],["#2C1E19","#1E2227"],["#3C2720","#282D33"],["#605E5E","#55616C"],["#4A3D3A","#3A424A"]]
+_pose("zso_ironhide","s_enemy_cinghiale_idle",SpriteFromKey("zso_ironhide_idle"))
+_pose("zso_ironhide","s_enemy_cinghiale_run",SpriteFromKey("zso_ironhide_move"))
+_pose("zso_ironhide","s_enemy_cinghiale_frenata",SpriteCreateRecoloured("zso_ironhide_s_enemy_cinghiale_frenata",SpriteGet("s_enemy_cinghiale_frenata"),_swaps))
+_pose("zso_ironhide","s_enemy_cinghiale_gore",SpriteCreateRecoloured("zso_ironhide_s_enemy_cinghiale_gore",SpriteGet("s_enemy_cinghiale_gore"),_swaps))
+_pose("zso_ironhide","s_enemy_cinghiale_hit",SpriteCreateRecoloured("zso_ironhide_s_enemy_cinghiale_hit",SpriteGet("s_enemy_cinghiale_hit"),_swaps))
+_pose("zso_ironhide","s_enemy_cinghiale_raspare",SpriteCreateRecoloured("zso_ironhide_s_enemy_cinghiale_raspare",SpriteGet("s_enemy_cinghiale_raspare"),_swaps))
+_pose("zso_ironhide","s_enemy_cinghiale_root",SpriteCreateRecoloured("zso_ironhide_s_enemy_cinghiale_root",SpriteGet("s_enemy_cinghiale_root"),_swaps))
+_pose("zso_ironhide","s_enemy_cinghiale_walk",SpriteCreateRecoloured("zso_ironhide_s_enemy_cinghiale_walk",SpriteGet("s_enemy_cinghiale_walk"),_swaps))
 
 -- The game hands events a reference; this gets the enemy itself, so its values can be changed.
 zso_self = func(_ref) {
@@ -72,6 +120,64 @@ zso_row = func(_id) {
     return undefined
 }
 
+-- The game chooses the sprite for every pose itself. So a new mutant wears its colours only while it is drawn,
+-- and gets the game's own sprite back right after. Poses and their timing stay as the game made them.
+zso_paint = func(_npc) {
+    let _m = zso_self(_npc)
+    if ( _m != undefined ) {
+        let _poses = StructGet(zso_skins,_m.npc_id)
+        if ( _poses != undefined ) {
+            let _n = 0
+            while ( _n < ArrayLength(_poses) ) {
+                if ( _poses[_n][0] == _m.sprite_index ) {
+                    _m.zso_real = _poses[_n][0]
+                    _m.sprite_index = _poses[_n][1]
+                    return
+                }
+                _n += 1
+            }
+        }
+    }
+}
+
+zso_unpaint = func(_npc) {
+    let _m = zso_self(_npc)
+    if ( _m != undefined ) {
+        if ( StructExists(_m,"zso_real") ) {
+            if ( _m.zso_real != undefined ) {
+                _m.sprite_index = _m.zso_real
+                _m.zso_real = undefined
+            }
+        }
+    }
+}
+ObjectAddScript("obj_enemy_ghoul","draw_normal_event",zso_paint)
+ObjectAddScript("obj_enemy_ghoul","draw_end_event",zso_unpaint)
+ObjectAddScript("obj_enemy_blink","draw_normal_event",zso_paint)
+ObjectAddScript("obj_enemy_blink","draw_end_event",zso_unpaint)
+ObjectAddScript("obj_enemy_wolf_brown","draw_normal_event",zso_paint)
+ObjectAddScript("obj_enemy_wolf_brown","draw_end_event",zso_unpaint)
+ObjectAddScript("obj_enemy_spider","draw_normal_event",zso_paint)
+ObjectAddScript("obj_enemy_spider","draw_end_event",zso_unpaint)
+ObjectAddScript("obj_enemy_boar","draw_normal_event",zso_paint)
+ObjectAddScript("obj_enemy_boar","draw_end_event",zso_unpaint)
+
+-- The falling animation of a boar has the normal colours. End it at once, which shows the body.
+zso_end_fall = func() {
+    let _any = GetInstanceOfObject("obj_nw_anim_once")
+    if ( _any != -1 ) {
+        let _all = ObjectGetAllInstances(zso_self(_any).object_index)
+        let _n = 0
+        while ( _n < ArrayLength(_all) ) {
+            let _a = _all[_n]
+            if ( _a.sprite_index == SpriteGet("s_enemy_cinghiale_die") and PointDistance(_a.x,_a.y,zso_fall_x,zso_fall_y) < 4 ) {
+                _a.image_index = 7
+            }
+            _n += 1
+        }
+    }
+}
+
 -- Some normal mutants become a new type as they spawn.
 EventAssignFunction("npc_spawned",func(_npc,_npc_id) {
     if ( GameIsInRaid() and CoopIsAuthority() ) {
@@ -84,18 +190,17 @@ EventAssignFunction("npc_spawned",func(_npc,_npc_id) {
                     let _m = zso_self(_npc)
                     if ( _m != undefined ) {
                         if ( _m.quest_contract_is_me != true ) {
-                            let _idle = SpriteFromKey(_r[0] + "_idle")
-                            let _move = SpriteFromKey(_r[0] + "_move")
                             let _dead = SpriteFromKey(_r[0] + "_dead")
                             _m.zso_type = _r[0]
                             _m.zso_howl_at = 0
                             _m.npc_id = _r[0]
                             _m.npc_name = _r[3]
-                            if ( _idle != -1 and _move != -1 and _dead != -1 ) {
-                                _m.sprite_idle = _idle
-                                _m.sprite_move = _move
+                            if ( _dead != -1 ) {
                                 _m.sprite_dead = _dead
-                                _m.sprite_index = _idle
+                            }
+                            if ( _r[0] == "zso_alpha_wolf" ) {
+                                -- The game's own switch for a wolf that fights alone instead of running to a pack.
+                                _m.prologue_relentless = true
                             }
                             NpcInstanceSetHp(_npc,_r[4])
                         }
@@ -129,6 +234,11 @@ EventAssignFunction("npc_died",func(_npc,_npc_id,_killer,_offscreen,_x,_y) {
             if ( StructExists(_m,"zso_type") ) {
                 -- Back to the new type, so the body has its own loot.
                 _m.npc_id = _m.zso_type
+                if ( _m.zso_type == "zso_ironhide" ) {
+                    zso_fall_x = _x
+                    zso_fall_y = _y
+                    TimerCreate(0,func(_t) { zso_end_fall() })
+                }
                 if ( _m.zso_type == "zso_bloater" and CoopIsAuthority() ) {
                     -- A Bloater bursts a moment after it falls. Step away, or use it on its friends.
                     let _made = GrenadeSpawn("grenade_rgd5",_x,_y,0,0)
