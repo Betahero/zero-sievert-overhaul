@@ -222,6 +222,57 @@
           "chase_chance": 1
         }
       }
+    },
+    "zso_howler": {
+      "copy_from": "ghoul",
+      "name": "Howler",
+      "hp": 38,
+      "damage_melee": 14,
+      "prob_attack": 2,
+      "experience": 16
+    },
+    "zso_bloater": {
+      "copy_from": "ghoul",
+      "name": "Bloater",
+      "hp": 95,
+      "damage_melee": 24,
+      "spd_not_alerted": 0.5,
+      "spd_alerted": 1.0,
+      "experience": 18
+    },
+    "zso_blood_blink": {
+      "copy_from": "blink",
+      "name": "Blood Blink",
+      "hp": 62,
+      "damage_melee": 38,
+      "spd_alerted": 2.8,
+      "prob_attack": 8,
+      "experience": 30
+    },
+    "zso_alpha_wolf": {
+      "copy_from": "wolf_brown",
+      "name": "Alpha Wolf",
+      "hp": 105,
+      "damage_melee": 34,
+      "spd_alerted": 2.3,
+      "prob_attack": 6,
+      "experience": 22
+    },
+    "zso_venom_spider": {
+      "copy_from": "spider",
+      "name": "Venom Spider",
+      "hp": 42,
+      "damage_melee": 16,
+      "spd_alerted": 2.2,
+      "experience": 26
+    },
+    "zso_ironhide": {
+      "copy_from": "boar",
+      "name": "Ironhide Boar",
+      "hp": 210,
+      "damage_melee": 46,
+      "spd_alerted": 1.4,
+      "experience": 42
     }
   }
 }

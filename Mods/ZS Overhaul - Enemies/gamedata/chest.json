@@ -1,0 +1,280 @@
+{
+  "version": 0,
+  "usage": "chests",
+  "data": {
+    "zso_drop_bandit_breacher": {
+      "always_seen": false,
+      "chance_legendary": 0.5,
+      "chance_epic": 5,
+      "chance_rare": 14,
+      "chance_uncommon": 40,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_max": 11,
+      "item_min": 6,
+      "items": "{human_general}",
+      "max_durability": false,
+      "name": "",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_pg_faction1_dead"
+    },
+    "zso_drop_bandit_marksman": {
+      "always_seen": false,
+      "chance_legendary": 0.5,
+      "chance_epic": 5,
+      "chance_rare": 14,
+      "chance_uncommon": 40,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_max": 11,
+      "item_min": 6,
+      "items": "{human_general}",
+      "max_durability": false,
+      "name": "",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_pg_faction1_dead"
+    },
+    "zso_drop_army_assault": {
+      "always_seen": false,
+      "chance_legendary": 4,
+      "chance_epic": 21,
+      "chance_rare": 40,
+      "chance_uncommon": 68,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_max": 11,
+      "item_min": 6,
+      "items": "{human_general}",
+      "max_durability": false,
+      "name": "",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_pg_faction1_dead"
+    },
+    "zso_drop_crimson_recon": {
+      "always_seen": false,
+      "chance_legendary": 1.75,
+      "chance_epic": 14,
+      "chance_rare": 30,
+      "chance_uncommon": 57,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_max": 11,
+      "item_min": 6,
+      "items": "{human_general}",
+      "max_durability": false,
+      "name": "",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_pg_faction1_dead"
+    },
+    "zso_drop_hunter_stalker": {
+      "always_seen": false,
+      "chance_legendary": 4,
+      "chance_epic": 21,
+      "chance_rare": 40,
+      "chance_uncommon": 68,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_max": 11,
+      "item_min": 6,
+      "items": "{human_general}",
+      "max_durability": false,
+      "name": "",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_pg_faction1_dead"
+    },
+    "zso_drop_watcher_zealot": {
+      "always_seen": false,
+      "chance_legendary": 4,
+      "chance_epic": 21,
+      "chance_rare": 40,
+      "chance_uncommon": 68,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_max": 11,
+      "item_min": 6,
+      "items": "{human_general}",
+      "max_durability": false,
+      "name": "",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_pg_faction1_dead"
+    },
+    "zso_drop_howler": {
+      "always_seen": false,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "chance_rare": 0,
+      "chance_uncommon": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_max": 4,
+      "item_min": 2,
+      "items": [
+        {
+          "item": "raw_meat"
+        },
+        {
+          "item": "ghoul_tentacles"
+        }
+      ],
+      "max_durability": false,
+      "name": "ghoul",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_ghoul_dead"
+    },
+    "zso_drop_bloater": {
+      "always_seen": false,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "chance_rare": 0,
+      "chance_uncommon": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_max": 4,
+      "item_min": 2,
+      "items": [
+        {
+          "item": "raw_meat"
+        },
+        {
+          "item": "ghoul_tentacles"
+        }
+      ],
+      "max_durability": false,
+      "name": "ghoul",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_ghoul_dead"
+    },
+    "zso_drop_blood_blink": {
+      "always_seen": false,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "chance_rare": 0,
+      "chance_uncommon": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_max": 6,
+      "item_min": 5,
+      "items": [
+        {
+          "item": "raw_meat"
+        },
+        {
+          "item": "blink_artiglio"
+        }
+      ],
+      "max_durability": false,
+      "name": "blink",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_blink_dead"
+    },
+    "zso_drop_alpha_wolf": {
+      "always_seen": false,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "chance_rare": 0,
+      "chance_uncommon": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_max": 5,
+      "item_min": 4,
+      "items": [
+        {
+          "item": "raw_meat"
+        },
+        {
+          "item": "wolf_pelt"
+        }
+      ],
+      "max_durability": false,
+      "name": "Wolf",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_enemy_wolf_brown_dead"
+    },
+    "zso_drop_venom_spider": {
+      "always_seen": false,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "chance_rare": 0,
+      "chance_uncommon": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_max": 5,
+      "item_min": 4,
+      "items": [
+        {
+          "item": "spider_web"
+        },
+        {
+          "item": "spider_eye"
+        }
+      ],
+      "max_durability": false,
+      "name": "Spider",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_enemy_spider_dead"
+    },
+    "zso_drop_ironhide": {
+      "always_seen": false,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "chance_rare": 0,
+      "chance_uncommon": 30,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_max": 7,
+      "item_min": 4,
+      "items": [
+        {
+          "item": "raw_meat"
+        },
+        {
+          "item": "boar_fang",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "boar_pelt"
+        }
+      ],
+      "max_durability": false,
+      "name": "Boar",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_enemy_cinghiale_dead"
+    }
+  }
+}
