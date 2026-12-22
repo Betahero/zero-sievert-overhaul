@@ -54,8 +54,77 @@ while ( _i < ArrayLength(_chests) ) {
 }
 
 -- Hold the key and move the mouse over a container: every item it passes goes to the backpack.
+-- Bigger stacks for first aid kits, injectors, food and drinks.
+if ( ItemExists("medikit_1") ) { ItemSetStackLimit("medikit_1",5) }
+if ( ItemExists("medikit_2") ) { ItemSetStackLimit("medikit_2",5) }
+if ( ItemExists("medikit_3") ) { ItemSetStackLimit("medikit_3",5) }
+if ( ItemExists("medikit_long") ) { ItemSetStackLimit("medikit_long",5) }
+if ( ItemExists("med_wound_1") ) { ItemSetStackLimit("med_wound_1",5) }
+if ( ItemExists("med_wound_2") ) { ItemSetStackLimit("med_wound_2",2) }
+if ( ItemExists("injector1") ) { ItemSetStackLimit("injector1",3) }
+if ( ItemExists("injector2") ) { ItemSetStackLimit("injector2",3) }
+if ( ItemExists("injector3") ) { ItemSetStackLimit("injector3",3) }
+if ( ItemExists("injector4") ) { ItemSetStackLimit("injector4",3) }
+if ( ItemExists("injector5") ) { ItemSetStackLimit("injector5",3) }
+if ( ItemExists("injector6") ) { ItemSetStackLimit("injector6",3) }
+if ( ItemExists("injector7") ) { ItemSetStackLimit("injector7",3) }
+if ( ItemExists("boar_meat") ) { ItemSetStackLimit("boar_meat",3) }
+if ( ItemExists("bread") ) { ItemSetStackLimit("bread",3) }
+if ( ItemExists("bread_rotten") ) { ItemSetStackLimit("bread_rotten",3) }
+if ( ItemExists("butter") ) { ItemSetStackLimit("butter",3) }
+if ( ItemExists("canned_beans") ) { ItemSetStackLimit("canned_beans",3) }
+if ( ItemExists("cheese") ) { ItemSetStackLimit("cheese",3) }
+if ( ItemExists("cheese_rotten") ) { ItemSetStackLimit("cheese_rotten",3) }
+if ( ItemExists("chips") ) { ItemSetStackLimit("chips",3) }
+if ( ItemExists("coke") ) { ItemSetStackLimit("coke",2) }
+if ( ItemExists("crackers") ) { ItemSetStackLimit("crackers",3) }
+if ( ItemExists("crackers_rotten") ) { ItemSetStackLimit("crackers_rotten",3) }
+if ( ItemExists("cup_coffee") ) { ItemSetStackLimit("cup_coffee",3) }
+if ( ItemExists("cup_tea") ) { ItemSetStackLimit("cup_tea",3) }
+if ( ItemExists("egg") ) { ItemSetStackLimit("egg",3) }
+if ( ItemExists("egg_boiled") ) { ItemSetStackLimit("egg_boiled",3) }
+if ( ItemExists("egg_cooked") ) { ItemSetStackLimit("egg_cooked",3) }
+if ( ItemExists("egg_rotten") ) { ItemSetStackLimit("egg_rotten",3) }
+if ( ItemExists("energy_drink") ) { ItemSetStackLimit("energy_drink",3) }
+if ( ItemExists("fruit_juice") ) { ItemSetStackLimit("fruit_juice",2) }
+if ( ItemExists("generic_chocolate") ) { ItemSetStackLimit("generic_chocolate",3) }
+if ( ItemExists("hamburger") ) { ItemSetStackLimit("hamburger",3) }
+if ( ItemExists("meat_cooked") ) { ItemSetStackLimit("meat_cooked",3) }
+if ( ItemExists("meatballs") ) { ItemSetStackLimit("meatballs",3) }
+if ( ItemExists("milk") ) { ItemSetStackLimit("milk",2) }
+if ( ItemExists("milk_rotten") ) { ItemSetStackLimit("milk_rotten",2) }
+if ( ItemExists("mre") ) { ItemSetStackLimit("mre",2) }
+if ( ItemExists("pasta") ) { ItemSetStackLimit("pasta",2) }
+if ( ItemExists("pasta_cooked") ) { ItemSetStackLimit("pasta_cooked",3) }
+if ( ItemExists("raw_meat") ) { ItemSetStackLimit("raw_meat",3) }
+if ( ItemExists("red_wine") ) { ItemSetStackLimit("red_wine",2) }
+if ( ItemExists("russian_chocolate") ) { ItemSetStackLimit("russian_chocolate",3) }
+if ( ItemExists("salame") ) { ItemSetStackLimit("salame",3) }
+if ( ItemExists("salame_rotten") ) { ItemSetStackLimit("salame_rotten",3) }
+if ( ItemExists("sandwich_butter") ) { ItemSetStackLimit("sandwich_butter",3) }
+if ( ItemExists("sandwich_meat") ) { ItemSetStackLimit("sandwich_meat",3) }
+if ( ItemExists("sandwich_salame") ) { ItemSetStackLimit("sandwich_salame",3) }
+if ( ItemExists("sandwich_wurstel") ) { ItemSetStackLimit("sandwich_wurstel",3) }
+if ( ItemExists("stew_meat_beans") ) { ItemSetStackLimit("stew_meat_beans",3) }
+if ( ItemExists("vodka") ) { ItemSetStackLimit("vodka",2) }
+if ( ItemExists("water_bottle") ) { ItemSetStackLimit("water_bottle",2) }
+if ( ItemExists("water_bottle_rotten") ) { ItemSetStackLimit("water_bottle_rotten",2) }
+if ( ItemExists("whisky") ) { ItemSetStackLimit("whisky",2) }
+if ( ItemExists("wolf_meat") ) { ItemSetStackLimit("wolf_meat",3) }
+if ( ItemExists("wurstel") ) { ItemSetStackLimit("wurstel",3) }
+if ( ItemExists("zombie_meat") ) { ItemSetStackLimit("zombie_meat",3) }
+
 zso_hovered = undefined
 zso_no_room = undefined
+
+-- Food you cooked yourself can feed you better, so it doesn't go on a stack of found food.
+zso_same_maker = func(_a,_b) {
+    let _mine = false
+    let _yours = false
+    if ( StructExists(_a,"created_from_player") ) { _mine = _a.created_from_player == true }
+    if ( StructExists(_b,"created_from_player") ) { _yours = _b.created_from_player == true }
+    return _mine == _yours
+}
 
 -- Puts as much of an item as possible on the stacks already carried.
 zso_fill_stacks = func(_loot,_bag) {
@@ -66,7 +135,7 @@ zso_fill_stacks = func(_loot,_bag) {
     let _n = 0
     while ( _n < ArrayLength(_bag) ) {
         let _have = _bag[_n]
-        if ( _have.item == _loot.item and _have.quantity < _max and _loot.quantity > 0 ) {
+        if ( _have.item == _loot.item and _have.quantity < _max and _loot.quantity > 0 and zso_same_maker(_have,_loot) ) {
             let _move = _max - _have.quantity
             if ( _move > _loot.quantity ) {
                 _move = _loot.quantity

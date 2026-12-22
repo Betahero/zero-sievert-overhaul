@@ -6,7 +6,7 @@ import colorsys, json, os, re, sys, struct, zlib
 GD = sys.argv[1]
 NAMES = sys.argv[2] if len(sys.argv) > 2 else '-'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods')
-VER = 'v0.4.2'
+VER = 'v0.4.3'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -138,6 +138,15 @@ BLUEPRINTS = {
 KIT_PRICE = 5000      # Machined Gun Parts, sold by traders only
 KIT_SHARE = 0.7       # share of the item's value a craft costs in parts
 KIT_TRADERS = {'bar':8,'faction1':12,'crimson_trader_1':12}
+# How many fit in one stack, by how many inventory cells the item covers. Stacks that are already bigger stay as they are,
+# so grenades (4, Krampus's Gift 3) and canned meat, fish and pet food (4) are not in here.
+STACK_KIT = {1:5, 4:2}
+STACK_INJECTOR = 3
+STACK_FOOD = {1:3, 2:2, 4:2}
+KITS = ['medikit_1','medikit_2','medikit_3','medikit_long','med_wound_1','med_wound_2']
+# Cells of everything in those groups that covers more than one (from the size of its inventory picture).
+CELLS = {'med_wound_2':4,'pasta':4,'coke':2,'fruit_juice':2,'milk':2,'milk_rotten':2,'mre':2,'red_wine':2,'vodka':2,
+         'water_bottle':2,'water_bottle_rotten':2,'whisky':2}
 LOOT_KEY = 'H'        # hold it over items in an open container to pick them up; players can change it in the game
 # chest: min, max, uncommon, rare, epic, legendary
 CHESTS = {
@@ -531,6 +540,14 @@ files['Enemies'] = {
  'gamedata/roaming.json': js('roaming',0,{'spawning':{'templates':templates,'maps':ROAMING}})}
 
 crow = ''.join('    ["%s", %s, %s, %s, %s, %s, %s],\n' % ((c,)+v) for c,v in CHESTS.items()).rstrip(',\n')
+stacks = {}
+for i in KITS: stacks[i] = STACK_KIT[CELLS.get(i,1)]
+for i in load('injector.json'): stacks[i] = STACK_INJECTOR
+for i in load('consumable.json'): stacks[i] = STACK_FOOD[CELLS.get(i,1)]
+for f in ('medication.json','injector.json','consumable.json'):
+    for i,v in load(f).items():
+        if i in stacks and stacks[i] <= v['basic']['stack_max']: del stacks[i]
+stackrows = ''.join('if ( ItemExists("%s") ) { ItemSetStackLimit("%s",%d) }\n' % (i,i,n) for i,n in stacks.items())
 files['Loot'] = {
  'meta.ini': meta('Loot','Less junk, fewer easy top finds, better rewards from danger.','loot,overhaul'),
  'init.script': '-- ZS Overhaul: Loot\n-- Quest containers are never touched.\n' + API + '''
@@ -550,8 +567,19 @@ while ( _i < ArrayLength(_chests) ) {
 }
 
 -- Hold the key and move the mouse over a container: every item it passes goes to the backpack.
+-- Bigger stacks for first aid kits, injectors, food and drinks.
+%s
 zso_hovered = undefined
 zso_no_room = undefined
+
+-- Food you cooked yourself can feed you better, so it doesn't go on a stack of found food.
+zso_same_maker = func(_a,_b) {
+    let _mine = false
+    let _yours = false
+    if ( StructExists(_a,"created_from_player") ) { _mine = _a.created_from_player == true }
+    if ( StructExists(_b,"created_from_player") ) { _yours = _b.created_from_player == true }
+    return _mine == _yours
+}
 
 -- Puts as much of an item as possible on the stacks already carried.
 zso_fill_stacks = func(_loot,_bag) {
@@ -562,7 +590,7 @@ zso_fill_stacks = func(_loot,_bag) {
     let _n = 0
     while ( _n < ArrayLength(_bag) ) {
         let _have = _bag[_n]
-        if ( _have.item == _loot.item and _have.quantity < _max and _loot.quantity > 0 ) {
+        if ( _have.item == _loot.item and _have.quantity < _max and _loot.quantity > 0 and zso_same_maker(_have,_loot) ) {
             let _move = _max - _have.quantity
             if ( _move > _loot.quantity ) {
                 _move = _loot.quantity
@@ -735,7 +763,7 @@ ObjectAddScript("obj_player","step_normal_event",func(_player) {
     }
 })
 ShowDebugMessage("[ZS Overhaul] loot loaded")
-''' % (crow, LOOT_KEY, LOOT_KEY)}
+''' % (crow, stackrows, LOOT_KEY, LOOT_KEY)}
 
 s = '-- ZS Overhaul: Survival\n' + API + '\n-- Hunger and thirst fall more slowly in raids.\n'
 s += ''.join('StatDrainSet("%s",%s,"raid")\n' % x for x in DRAIN.items())
