@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "usage": "npc",
+  "data": {
+    "ghoul": {
+      "hp": 32,
+      "damage_melee": 20
+    },
+    "ghoul_2": {
+      "hp": 52,
+      "damage_melee": 30
+    },
+    "blink": {
+      "hp": 50,
+      "damage_melee": 45
+    },
+    "wolf_brown": {
+      "hp": 42,
+      "damage_melee": 25
+    },
+    "boar": {
+      "hp": 90,
+      "damage_melee": 40
+    },
+    "boar_zombie": {
+      "hp": 160,
+      "damage_melee": 26
+    },
+    "big": {
+      "hp": 500,
+      "damage_melee": 40
+    },
+    "spider": {
+      "hp": 48,
+      "damage_melee": 14
+    },
+    "rat_v2": {
+      "hp": 68,
+      "damage_melee": 20
+    },
+    "nw_bear": {
+      "hp": 690,
+      "damage_melee": 55
+    },
+    "arman": {
+      "hp": 155
+    },
+    "bandit_boss": {
+      "hp": 155
+    },
+    "bandit_boss_city": {
+      "hp": 260
+    },
+    "boss_condo": {
+      "hp": 235
+    },
+    "bandit_boss_outpost": {
+      "hp": 195
+    },
+    "killa": {
+      "hp": 155
+    },
+    "phantom": {
+      "hp": 210
+    },
+    "horizon_commander_voss": {
+      "hp": 195
+    },
+    "rotking": {
+      "hp": 155
+    },
+    "zso_bandit_breacher": {
+      "npc_preset": "bandit_skilled",
+      "name": "Bandit Breacher",
+      "hp": 85,
+      "arma": [
+        "mp_133",
+        "toz34",
+        "saiga12"
+      ],
+      "armor": "armor_bandit_7",
+      "experience": 35,
+      "ai": {
+        "profile": "bandit",
+        "training": "skilled",
+        "traits": {
+          "aggression": [
+            0.85,
+            1
+          ],
+          "risk_tolerance": [
+            0.8,
+            1
+          ]
+        },
+        "pursuit": {
+          "chase_chance": 1
+        }
+      }
+    },
+    "zso_bandit_marksman": {
+      "npc_preset": "bandit_skilled",
+      "name": "Bandit Marksman",
+      "arma": [
+        "mosin",
+        "sks",
+        "svt_40"
+      ],
+      "armor": "armor_bandit_3",
+      "experience": 35,
+      "ai": {
+        "profile": "bandit",
+        "training": "expert",
+        "traits": {
+          "aggression": [
+            0.1,
+            0.25
+          ],
+          "patience": [
+            0.8,
+            1
+          ]
+        }
+      }
+    },
+    "zso_army_assault": {
+      "npc_preset": "green_army_veteran",
+      "name": "Army Assault Trooper",
+      "hp": 90,
+      "arma": [
+        "groza_1",
+        "groza_4",
+        "ak_15"
+      ],
+      "armor": "armor_faction1_2",
+      "experience": 60,
+      "ai": {
+        "profile": "green_army",
+        "training": "veteran",
+        "traits": {
+          "aggression": [
+            0.75,
+            0.95
+          ]
+        }
+      }
+    },
+    "zso_crimson_recon": {
+      "npc_preset": "crimson_expert",
+      "name": "Crimson Recon",
+      "arma": [
+        "sr_25",
+        "scar_h_1",
+        "r700_modern"
+      ],
+      "armor": "armor_faction2_recon",
+      "experience": 55,
+      "ai": {
+        "profile": "crimson_corp",
+        "training": "veteran",
+        "traits": {
+          "aggression": [
+            0.2,
+            0.35
+          ],
+          "patience": [
+            0.85,
+            1
+          ]
+        }
+      }
+    },
+    "zso_hunter_stalker": {
+      "npc_preset": "hunter_veteran",
+      "name": "Night Stalker",
+      "arma": [
+        "vintar_bc",
+        "as_val",
+        "ak_9"
+      ],
+      "armor": "armor_loner_coat",
+      "experience": 70,
+      "ai": {
+        "profile": "hunter",
+        "training": "veteran",
+        "traits": {
+          "patience": [
+            0.7,
+            0.9
+          ]
+        },
+        "awareness": {
+          "night_sight_multiplier": 1
+        }
+      }
+    },
+    "zso_watcher_zealot": {
+      "npc_preset": "watcher_expert",
+      "name": "Watcher Zealot",
+      "hp": 110,
+      "arma": [
+        "saiga12",
+        "vector",
+        "protecta_1"
+      ],
+      "armor": "armor_watcher_3",
+      "experience": 80,
+      "ai": {
+        "profile": "watcher",
+        "training": "expert",
+        "traits": {
+          "aggression": [
+            0.9,
+            1
+          ],
+          "risk_tolerance": [
+            0.9,
+            1
+          ]
+        },
+        "pursuit": {
+          "chase_chance": 1
+        }
+      }
+    },
+    "zso_howler": {
+      "copy_from": "ghoul",
+      "name": "Howler",
+      "hp": 38,
+      "damage_melee": 14,
+      "prob_attack": 2,
+      "experience": 16
+    },
+    "zso_bloater": {
+      "copy_from": "ghoul",
+      "name": "Bloater",
+      "hp": 95,
+      "damage_melee": 24,
+      "spd_not_alerted": 0.5,
+      "spd_alerted": 1.0,
+      "experience": 18
+    },
+    "zso_blood_blink": {
+      "copy_from": "blink",
+      "name": "Blood Blink",
+      "hp": 62,
+      "damage_melee": 38,
+      "spd_alerted": 2.8,
+      "prob_attack": 8,
+      "experience": 30
+    },
+    "zso_alpha_wolf": {
+      "copy_from": "wolf_brown",
+      "name": "Alpha Wolf",
+      "hp": 105,
+      "damage_melee": 34,
+      "spd_alerted": 2.3,
+      "prob_attack": 6,
+      "experience": 22
+    },
+    "zso_venom_spider": {
+      "copy_from": "spider",
+      "name": "Venom Spider",
+      "hp": 42,
+      "damage_melee": 16,
+      "spd_alerted": 2.2,
+      "experience": 26
+    },
+    "zso_ironhide": {
+      "copy_from": "boar",
+      "name": "Ironhide Boar",
+      "hp": 210,
+      "damage_melee": 46,
+      "spd_alerted": 1.4,
+      "experience": 42
+    }
+  }
+}

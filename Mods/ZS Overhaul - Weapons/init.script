@@ -1,0 +1,119 @@
+-- ZS Overhaul: Weapons
+-- NPCs use the same guns, so every change works both ways.
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+-- caliber, damage multiplier, recoil multiplier, precision added
+let _calibers = [
+    ["a9x18", 1.15, 0.85, 0],
+    ["a762x25", 1.15, 0.95, 0],
+    ["a9x19", 1.2, 0.9, 0],
+    ["a45", 1.35, 1.0, 0],
+    ["a57x28", 1.15, 0.85, 4],
+    ["a545x39", 1.2, 0.85, 2],
+    ["a556x45", 1.25, 0.95, 4],
+    ["a762x39", 1.35, 1.1, 0],
+    ["a9x39", 1.2, 0.95, 0],
+    ["a127x55", 1.3, 1.15, 0],
+    ["a762x51", 1.35, 1.1, 2],
+    ["a762x54r", 1.35, 1.1, 0],
+    ["a50bmg", 1.25, 1.1, 0],
+    ["a12x70", 1.2, 1.05, 0]
+]
+let _weapons = [
+    "aa12",
+    "adar",
+    "ak_101",
+    "ak_12",
+    "ak_15",
+    "ak_308",
+    "ak_74",
+    "ak_9",
+    "ak_74_voss",
+    "ak_74u_1",
+    "akm",
+    "aps",
+    "as_val",
+    "val_heavy",
+    "sr3mp",
+    "kbp_9a91",
+    "ash12",
+    "aug",
+    "fn2000",
+    "aug_9x19",
+    "avt_40",
+    "barret_m82",
+    "dvl",
+    "famas",
+    "fn57",
+    "g36",
+    "glock_17_1",
+    "groza_1",
+    "groza_4",
+    "m1a",
+    "m45a1",
+    "m4a1",
+    "makarov",
+    "mk47",
+    "mosin",
+    "mp153",
+    "hunt12",
+    "mp5",
+    "mp_133",
+    "mp9_9x19",
+    "mp9_45",
+    "pkm",
+    "p90",
+    "pistol_50bmg",
+    "pp19_bizon",
+    "pp19_bizon_9x19",
+    "pp91",
+    "ppsh_41_1",
+    "ppsh_41_rot",
+    "protecta_1",
+    "r700_1",
+    "r700_modern",
+    "rpk",
+    "saiga12",
+    "santa_ak",
+    "sawed_off_double_shotgun",
+    "scar_h_1",
+    "scar_l",
+    "skorpion",
+    "sks",
+    "spas_12_1",
+    "sr_25",
+    "sv98_1",
+    "svd",
+    "svt_40",
+    "tapco",
+    "toz34",
+    "tt_tokarev",
+    "ump_1",
+    "vector",
+    "vector_9x19",
+    "vintar_bc"
+]
+let _i = 0
+let _changed = 0
+while ( _i < ArrayLength(_weapons) ) {
+    let _id = _weapons[_i]
+    if ( ItemExists(_id) ) {
+        let _caliber = WeaponGetCaliber(_id)
+        let _c = 0
+        while ( _c < ArrayLength(_calibers) ) {
+            let _row = _calibers[_c]
+            if ( _row[0] == _caliber ) {
+                WeaponSetDamage(_id,Round(WeaponGetDamage(_id) * _row[1]))
+                WeaponSetRecoil(_id,Round(WeaponGetRecoil(_id) * _row[2]))
+                WeaponSetPrecision(_id,WeaponGetPrecision(_id) + _row[3])
+                _changed += 1
+            }
+            _c += 1
+        }
+    }
+    _i += 1
+}
+ShowDebugMessage("[ZS Overhaul] weapons changed: " + String(_changed))

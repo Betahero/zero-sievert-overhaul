@@ -1,0 +1,110 @@
+// Runs the mod scripts against a stand-in for the game, filled with its real data.
+// usage: node test_scripts.js <game gamedata folder>
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert')
+const GD=process.argv[2],MODS=path.join(__dirname,'..','Mods')
+const load=f=>JSON.parse(fs.readFileSync(path.join(GD,f),'utf8').replace(/^\uFEFF/,'').replace(/^\s*\/\/.*$/gm,'').replace(/,(\s*[}\]])/g,'$1')).data
+const W=load('weapon.json'),P=load('w_mod.json'),B=load('barter.json'),M=load('medication.json'),F=load('consumable.json'),C=load('chest.json'),T=load('trader.json')
+const N=load('npc.json')
+const mj=(m,f)=>JSON.parse(fs.readFileSync(path.join(MODS,'ZS Overhaul - '+m,'gamedata',f),'utf8')).data
+for(const[k,v]of Object.entries(mj('Enemies','npc.json')))N[k]={...(N[v.copy_from]||N[k]||{}),...v}
+Object.assign(C,mj('Enemies','chest.json'))
+const items=new Set([W,P,B,M,F].flatMap(Object.keys)),vanilla=new Set(items)
+// The game stops a script when a loop is still running after one second. Slow calls move this clock.
+let clock=0,loaded=false,full=false
+const calls=[],filters={},timers=[],boom=[],noise=[],mods={},drops={};let live=[],bleed=0,roll=50
+const ev={},save={},msgs=[],recipes=[],shop=[];const sprites={},once=[],draws={},falls=[];let cur='',host=true,bag=[],wound=0,raid=false
+const wq=k=>i=>{assert(W[i],i);return W[i].weapon[k]},ws=k=>(i,v)=>{assert(typeof v==='number'&&v>0,i+k+v);W[i].weapon[k]=v}
+const need=i=>assert(items.has(i),'missing item '+i)
+const g={ModApiGetVersion:()=>5,ShowMessage:s=>{clock+=5000;msgs.push(s)},ShowDebugMessage:s=>console.log(s),String,Round:Math.round,ArrayLength:a=>a.length,
+ ItemExists:i=>items.has(i),ItemGetName:i=>{need(i);return (W[i]||P[i]).basic.name},
+ WeaponGetCaliber:wq('caliber'),WeaponGetDamage:wq('damage'),WeaponSetDamage:ws('damage'),WeaponGetRecoil:wq('recoil'),WeaponSetRecoil:ws('recoil'),WeaponGetPrecision:wq('precisione'),WeaponSetPrecision:ws('precisione'),
+ ChestExists:c=>c in C,ChestSetItemCount:(c,a,b)=>{assert(C[c]&&a<=b);calls.push(c)},ChestSetItemDropChance:(c,...n)=>assert(C[c]&&n.length===4&&n.every(x=>x>=0&&x<=100)),
+ ChestAddSpecialItem:(c,i,p)=>{assert(C[c]);need(i);assert(p>0&&p<=100);(drops[c]=drops[c]||[]).push(p)},
+ StatDrainSet:(s,m,w)=>assert(['food','water'].includes(s)&&w==='raid'),
+ ItemMedicalSetDuration:need,ItemMedicalSetHp:need,ItemMedicalSetWound:need,ItemConsumableSetRadiation:need,
+ EventAssignFunction:(e,f)=>{(ev[e]=ev[e]||[]).push(f)},GameIsInRaid:()=>raid,PlayerAddWound:n=>{wound+=n},
+ SpriteLoad:(n,f)=>assert(fs.existsSync(path.join(MODS,'ZS Overhaul - '+cur,f))),LanguageAddStrings:(l,f)=>assert(fs.existsSync(path.join(MODS,'ZS Overhaul - Blueprints',f))),
+ ItemBarterCreate:i=>{assert(!items.has(i));items.add(i)},ItemActionAdd:(a,i)=>need(i),
+ TraderAddItem:(t,i)=>{assert(T[t]);need(i);shop.push(i)},TraderRemoveItem:(t,i)=>{const n=T[t].items.length;T[t].items=T[t].items.filter(x=>x.item!==i);assert(T[t].items.length<n,t+i)},
+ CraftingRecipeCreate:(p,m,l,inp,out)=>{assert(!loaded,'recipe added too late for the crafting list');assert([0,1,2,6,7,8,9,10].includes(p),'the workbench never shows this recipe type');assert(m===12);inp.forEach(x=>need(x[0]));need(out[0]);recipes.push([out[0],inp])},
+ FileDataRead:(k,d)=>(clock+=2,k in save)?save[k]:d,FileDataWrite:(k,v)=>{save[k]=v},InventoryRemove:l=>{const i=bag.indexOf(l);if(i<0)return false;bag.splice(i,1);return true},
+ SoundLoad:(n,f)=>assert(fs.existsSync(path.join(MODS,'ZS Overhaul - '+cur,f))),NpcExists:i=>i in N,SpriteGet:n=>n,
+ SpriteCreateRecoloured:(k,sp,p)=>{clock+=60;assert(/^s_/.test(sp)&&p.length&&p.every(x=>x.every(c=>/^#[0-9A-F]{6}$/.test(c))));sprites[k]=k;return k},SpriteFromKey:k=>k in sprites?sprites[k]:-1,
+ NpcSetSpriteIdle:(i,x)=>{assert(N[i]&&x);N[i].sprite_idle=x},NpcSetSpriteMoving:(i,x)=>{assert(N[i]&&x)},NpcSetSpriteDead:(i,x)=>{assert(N[i]&&x)},NpcSetChestDropped:(i,c)=>{assert(N[i]&&C[c]);N[i].chest_dropped=c},
+ CoopIsAuthority:()=>host,Random:()=>roll,ObjectGetAllInstances:o=>o==='anim'?falls:typeof o==='string'?live.filter(n=>n.obj===o):o&&o.id?[o]:[],StructExists:(o,k)=>k in o,StructGet:(o,k)=>o[k],StructSet:(o,k,v)=>{o[k]=v},ArrayPush:(a,v)=>{a.push(v)},
+ ObjectAddScript:(o,e,f)=>{assert(['draw_normal_event','draw_end_event','step_normal_event'].includes(e)&&f);(draws[o]=draws[o]||{})[e]=f},GetInstanceOfObject:()=>falls.length?falls[0]:-1,
+ NpcInstanceSetHp:(n,h)=>{n.hp=h},GrenadeSpawn:(i,x,y)=>{const z={id:99,grenade:i,x,y};boom.push(z);return z},FilterAssignFunction:(e,f)=>{filters[e]=f},
+ PlayerAddBleed:n=>{bleed+=n},PlayerAddModifier:(k,st,v)=>{mods[k]=v},PlayerRemoveModifier:k=>{delete mods[k]},SoundPlayAt:()=>1,RoamingAddNoise:(x,y)=>noise.push([x,y]),
+ PointDistance:(a,b,c,d)=>Math.hypot(a-c,b-d),InstanceExists:t=>!!(t&&t.id),TimerExists:h=>h>0,TimerCreate:(t,f,rep)=>{if(rep){timers.push(f);return timers.length}once.push(f);return 1000},
+ obj_enemy_ghoul:'obj_enemy_ghoul',obj_enemy_blink:'obj_enemy_blink',obj_enemy_spider:'obj_enemy_spider',
+ CraftingType_Extras:10,Base_Module_Workshop:12,CoopNotice:s=>msgs.push(s),
+ InventoryAdd:l=>{need(l.item);clock+=2;if(full)return false;const m=Math.max(1,stack(l.item));bag.push({item:l.item,quantity:Math.min(l.quantity,m),durability:l.durability,mods:l.mods});return true},
+ InventoryGetItems:()=>[...bag],InventoryIsOpen:()=>open,ItemGetStackLimit:i=>stack(i),ItemGetCategory:i=>W[i]?'weapon':'other',Ord:c=>c.charCodeAt(0),KeyboardCheck:k=>held===k,
+ LootTake:l=>{const i=chest.indexOf(l);assert(i>=0,'took an item that is not in the container');chest.splice(i,1);return true}}
+let open=false,held=0,chest=[];const stack=i=>W[i]?1:10
+for(const s of ['ItemSetName','ItemSetDescription','ItemSetPriceValue','ItemSetWeight','ItemSetStackLimit','ItemSetSpriteInventory','ItemSetSpriteIngame'])g[s]=need
+vm.createContext(g)
+const fire=(e,...a)=>(ev[e]||[]).forEach(f=>f(...a))
+g.__now=()=>clock;g.__tick=t=>{assert(clock-t<=1000,'script loop ran longer than a second');return true}
+const before=structuredClone(W)
+for(const mod of ['Weapons','Enemies','Loot','Survival','Blueprints']){
+ cur=mod
+ let src=fs.readFileSync(path.join(MODS,'ZS Overhaul - '+mod,'init.script'),'utf8').replace(/--.*$/gm,'').replace(/\bfunc\(/g,'function(').replace(/ and /g,' && ').replace(/ or /g,' || ').replace(/ != -1/g,' !== -1')
+ .replace(/while \( (.*) \) \{/g,'while ( __tick(__t) && ($1) ) {').replace(/function\(([^)]*)\) \{/g,'function($1) { const __t=__now();')
+ vm.runInContext('(function(){const __t=__now();'+src+'})()',g,{filename:mod})
+}
+assert.strictEqual(W.akm.weapon.damage,26);assert(W.akm.weapon.damage>before.akm.weapon.damage)
+assert(calls.every(c=>!c.startsWith('quest')))
+// wounds: only heavy hits, only in raids
+fire('player_damaged',{},50,20);assert.strictEqual(wound,0);raid=true;fire('player_damaged',{},10,90);fire('player_damaged',{},50,0);assert.strictEqual(wound,0);fire('player_damaged',{},50,20);assert.strictEqual(wound,3)
+loaded=true
+// blueprints: recipes exist from the start, need the blueprint, and it comes back after crafting
+const bp='zso_bp_vintar_bc',count=()=>bag.filter(x=>x.item===bp).length,later=()=>{while(once.length)once.shift()()}
+assert.strictEqual(recipes.length,13);for(const[o,inp]of recipes){assert.strictEqual(inp[0][0],'zso_bp_'+o);assert(inp[1][1]>0&&inp[2][1]>0)}
+fire('craft_completed','vintar_bc',1);assert.strictEqual(count(),1);fire('craft_completed','bandage',1);assert.strictEqual(bag.length,1)
+fire('enter_hub');later();assert.strictEqual(bag.length,1)
+// full backpack: owed, then handed over on the next visit; same for one learned in an older version
+bag=[];full=true;fire('craft_completed','vintar_bc',1);assert.strictEqual(count(),0);full=false;fire('enter_hub');later();fire('enter_hub');later();assert.strictEqual(count(),1)
+bag=[];save[bp]=1;fire('enter_hub');later();assert.strictEqual(count(),1)
+// hold-to-loot: only while H is held, only from containers, nothing lost or doubled
+const step=()=>draws.obj_player.step_normal_event({}),over=(l,w='other inventory')=>{fire('inventory_item_hover',l,w);step()},total=()=>[...bag,...chest].reduce((a,l)=>a+l.quantity,0)
+bag=[{item:'bandage',quantity:8}];open=true;chest=[{item:'bandage',quantity:5},{item:'akm',quantity:1,durability:40,jammed:true,weapon_fire_mode:'automatic',mods:{}},{item:'vodka',quantity:1}];let[c1,c2,c3]=chest
+over(c1);step();assert.strictEqual(chest.length,3);held=72;step();assert.strictEqual(chest.length,3)
+over(c1);assert.deepStrictEqual(bag.map(x=>x.quantity),[10,3]);over(c2);assert.deepStrictEqual([bag[2].item,bag[2].durability,bag[2].jammed,bag[2].weapon_fire_mode],['akm',40,true,'automatic']);assert.strictEqual(chest.length,1)
+over(c3,'stash');over(c3,'trader');over(c3,'player inventory');assert.strictEqual(chest.length,1);open=false;over(c3);assert.strictEqual(chest.length,1);open=true
+// full backpack: says so once, leaves the item, still tops up stacks
+full=true;const said=msgs.length;over(c3);over(c3);assert.deepStrictEqual([chest.length,msgs.length],[1,said+1]);chest.push({item:'bandage',quantity:9});const was=total();over(chest[1]);assert.strictEqual(total(),was);assert.deepStrictEqual([bag[1].quantity,chest[1].quantity],[10,2])
+full=false;held=0;step();held=72;over(c3);assert.strictEqual(chest.length,1);held=0
+// new mutants
+let id=1;const spawn=(type,obj,r)=>{roll=r;const n={id:id++,obj,npc_id:type,npc_name:N[type].name,hp:N[type].hp,x:0,y:0,state:'mutant_patrol',target:-4,quest_contract_is_me:false};fire('npc_spawned',n,type);return n}
+let h=spawn('ghoul','obj_enemy_ghoul',5),b=spawn('ghoul','obj_enemy_ghoul',20),o=spawn('ghoul','obj_enemy_ghoul',60)
+assert.deepStrictEqual([h.npc_id,b.npc_id,o.npc_id],['zso_howler','zso_bloater','ghoul']);assert.deepStrictEqual([h.hp,b.hp],[38,95]);assert.strictEqual(h.npc_name,'Howler')
+for(const[t,n]of[['blink','zso_blood_blink'],['wolf_brown','zso_alpha_wolf'],['spider','zso_venom_spider'],['boar','zso_ironhide']]){assert.strictEqual(spawn(t,'x',0).npc_id,n);assert.strictEqual(spawn(t,'x',99).npc_id,t)}
+host=false;assert.strictEqual(spawn('ghoul','x',5).npc_id,'ghoul');host=true;raid=false;assert.strictEqual(spawn('ghoul','x',5).npc_id,'ghoul');raid=true
+// death: quest credit as the normal mutant, then own body loot, and only the Bloater bursts
+b.x=30;fire('npc_damaged',b,10,50,{});assert.strictEqual(b.npc_id,'zso_bloater');fire('npc_damaged',b,60,-5,{});assert.strictEqual(b.npc_id,'ghoul')
+fire('npc_died',b,'ghoul',{},false,30,0);assert.strictEqual(b.npc_id,'zso_bloater');assert.strictEqual(boom.length,1);assert(boom[0].fuse_time===80&&boom[0].damage_max===70&&boom[0].x===30)
+fire('npc_damaged',o,60,-5,{});fire('npc_died',o,'ghoul',{},false,0,0);assert.strictEqual(o.npc_id,'ghoul');assert.strictEqual(boom.length,1)
+// skin: every pose the game can pick is drawn in the new colours, and the game gets its own sprite back
+const POSES={ghoul:['s_ghoul_idle','s_ghoul_move','s_ghoul_attack1'],blink:['s_blink_idle','s_blink_run','s_blink_attack1'],spider:['s_enemy_spider_idle','s_enemy_spider_move'],
+ wolf_brown:['idle1','run','a1','a2','eat','idle2','ringhio','sleep','ululato'].map(x=>'s_lupo_'+x),boar:['idle','run','frenata','gore','hit','raspare','root','walk'].map(x=>'s_enemy_cinghiale_'+x)}
+for(const t in POSES){const d=draws['obj_enemy_'+t];for(const r of [0,99]){const n=spawn(t,'x',r);for(const p of POSES[t]){n.sprite_index=p;d.draw_normal_event(n);r?assert.strictEqual(n.sprite_index,p):assert(n.sprite_index.startsWith(n.npc_id+'_'),t+' '+p);d.draw_end_event(n);assert.strictEqual(n.sprite_index,p)}}}
+// the Alpha Wolf stands its ground, normal wolves do not change
+assert.strictEqual(spawn('wolf_brown','x',0).prologue_relentless,true);assert.strictEqual(spawn('wolf_brown','x',99).prologue_relentless,undefined);assert.strictEqual(spawn('boar','x',0).prologue_relentless,undefined)
+// Ironhide: only its own falling animation is cut short
+const iron=spawn('boar','x',0);falls.push({id:700,object_index:'anim',sprite_index:'s_enemy_cinghiale_die',x:50,y:50,image_index:0},{id:701,object_index:'anim',sprite_index:'s_enemy_cinghiale_die',x:0,y:0,image_index:0})
+fire('npc_damaged',iron,300,-5,{});fire('npc_died',iron,'boar',{},false,0,0);later();assert.deepStrictEqual(falls.map(f=>f.image_index),[0,7]);assert.strictEqual(iron.npc_id,'zso_ironhide')
+// howl: once, wakes those in range only, then rests
+const pl={id:500,x:200,y:10};live=[h,{...o,id:90,x:300,state:'mutant_patrol'},{...o,id:91,x:900,state:'mutant_patrol'}]
+fire('enter_raid');fire('enter_raid');assert.strictEqual(timers.length,1);timers[0]();assert.strictEqual(noise.length,0)
+h.state='mutant_alert';h.target=pl;timers[0]();timers[0]();assert.strictEqual(noise.length,1);assert.strictEqual(live[1].state,'mutant_alert');assert.strictEqual(live[1].search_target_id,pl);assert.strictEqual(live[2].state,'mutant_patrol')
+for(let i=0;i<26;i++)timers[0]();assert.strictEqual(noise.length,2)
+// bites: damage unchanged, bleed or a slow that wears off
+const bite=(n,c='mutant_melee')=>filters.player_damage(20,pl,n,c)
+assert.strictEqual(bite(spawn('blink','x',0)),20);assert.strictEqual(bleed,1);bite(spawn('blink','x',99));bite(-4,'bullet');assert.strictEqual(bleed,1)
+bite(spawn('spider','x',0));assert.strictEqual(mods.zso_venom,-25);for(let i=0;i<6;i++)timers[0]();assert(!('zso_venom' in mods))
+// how often things turn up (share of groups, chance per container)
+const RO=load('roaming.json').spawning,RM=mj('Enemies','roaming.json').spawning
+for(const m of Object.keys(RM.maps)){const w={...RO.maps[m].weights,...RM.maps[m].weights};const t=Object.values(w).reduce((a,b)=>a+b,0),v=Object.entries(w).filter(([k])=>k.startsWith('zso_')).reduce((a,[,b])=>a+b,0),z=(w.ghoul_1||0)*(1-.76**3)+(w.wolf_1||0)*(1-.82**5)+(w.boar_1||0)*(1-.78**2);console.log(m,'new squads',(12*v/t).toFixed(1),'of 12 groups; groups with a new mutant',(12*z/t).toFixed(1))}
+for(const c in drops)console.log('blueprint in',c,Math.round(100*(1-drops[c].reduce((a,p)=>a*(1-p/100),1)))+'%')
+console.log(msgs.join('\n'));console.log('ALL TESTS PASSED')

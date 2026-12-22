@@ -1,0 +1,107 @@
+{
+  "version": 0,
+  "usage": "roaming",
+  "data": {
+    "spawning": {
+      "templates": {
+        "zso_bandit_breacher": {
+          "npc_id": "zso_bandit_breacher",
+          "members": 2
+        },
+        "zso_bandit_marksman": {
+          "npc_id": "zso_bandit_marksman",
+          "members": 1
+        },
+        "zso_army_assault": {
+          "npc_id": "zso_army_assault",
+          "members": 4
+        },
+        "zso_crimson_recon": {
+          "npc_id": "zso_crimson_recon",
+          "members": 2,
+          "requires_quests_complete": [
+            "new_arrivals"
+          ]
+        },
+        "zso_hunter_stalker": {
+          "npc_id": "zso_hunter_stalker",
+          "members": 1
+        },
+        "zso_watcher_zealot": {
+          "npc_id": "zso_watcher_zealot",
+          "members": 2,
+          "requires_quests_complete": [
+            "gate_sewer",
+            "the_crystal"
+          ]
+        }
+      },
+      "maps": {
+        "swamp": {
+          "weights": {
+            "ghoul_1": 4,
+            "zso_bandit_marksman": 2,
+            "zso_army_assault": 2,
+            "zso_crimson_recon": 2,
+            "zso_hunter_stalker": 3,
+            "zso_watcher_zealot": 2
+          }
+        },
+        "npp_outskirts": {
+          "weights": {
+            "wolf_1": 1,
+            "ghoul_1": 2,
+            "zso_bandit_marksman": 1,
+            "zso_army_assault": 1,
+            "zso_crimson_recon": 1,
+            "zso_watcher_zealot": 1
+          }
+        },
+        "forest": {
+          "weights": {
+            "ghoul_1": 2,
+            "zso_bandit_breacher": 2,
+            "zso_bandit_marksman": 3,
+            "zso_hunter_stalker": 2
+          }
+        },
+        "makeshift_camp": {
+          "weights": {
+            "wolf_1": 1,
+            "boar_1": 1,
+            "zso_bandit_breacher": 2,
+            "zso_bandit_marksman": 2
+          }
+        },
+        "industrial_area": {
+          "weights": {
+            "ghoul_1": 1,
+            "zso_bandit_breacher": 3,
+            "zso_bandit_marksman": 2,
+            "zso_army_assault": 2,
+            "zso_crimson_recon": 2,
+            "zso_hunter_stalker": 2
+          }
+        },
+        "mall": {
+          "weights": {
+            "ghoul_1": 1,
+            "zso_bandit_breacher": 2,
+            "zso_army_assault": 2,
+            "zso_crimson_recon": 2,
+            "zso_watcher_zealot": 3
+          }
+        },
+        "city": {
+          "weights": {
+            "ghoul_1": 1,
+            "zso_army_assault": 2,
+            "zso_crimson_recon": 2,
+            "zso_hunter_stalker": 2,
+            "zso_watcher_zealot": 3
+          }
+        }
+      }
+    }
+  }
+}

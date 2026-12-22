@@ -1,0 +1,173 @@
+-- ZS Overhaul: Blueprints
+-- Find a blueprint and keep it: it lets you build the item from parts that only traders sell.
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+SpriteLoad("zso_blueprint","sprites/blueprint.png",1,0,0,0)
+SpriteLoad("zso_gun_parts","sprites/gun_parts.png",1,0,0,0)
+
+if ( ItemExists("zso_gun_parts") == false ) {
+    ItemBarterCreate("zso_gun_parts")
+    ItemSetName("zso_gun_parts","Machined Gun Parts")
+    ItemSetDescription("zso_gun_parts","Precision parts for building weapons from a blueprint. Only traders can get them.")
+    ItemSetPriceValue("zso_gun_parts",5000)
+    ItemSetWeight("zso_gun_parts",0.4)
+    ItemSetStackLimit("zso_gun_parts",20)
+    ItemSetSpriteInventory("zso_gun_parts","zso_gun_parts")
+    ItemSetSpriteIngame("zso_gun_parts","zso_gun_parts")
+    TraderAddItem("bar","zso_gun_parts",8)
+    TraderAddItem("faction1","zso_gun_parts",12)
+    TraderAddItem("crimson_trader_1","zso_gun_parts",12)
+}
+
+-- No "let" here: event functions can only see mod variables.
+-- blueprint, result, gun parts, weapon scrap, name
+zso_blueprints = [
+    ["zso_bp_svd", "svd", 7, 10, ""],
+    ["zso_bp_sr3mp", "sr3mp", 10, 10, ""],
+    ["zso_bp_as_val", "as_val", 6, 10, ""],
+    ["zso_bp_vintar_bc", "vintar_bc", 6, 10, ""],
+    ["zso_bp_scar_h_1", "scar_h_1", 9, 10, ""],
+    ["zso_bp_aa12", "aa12", 8, 10, ""],
+    ["zso_bp_ak_308", "ak_308", 10, 10, ""],
+    ["zso_bp_mk47", "mk47", 11, 10, ""],
+    ["zso_bp_val_heavy", "val_heavy", 13, 10, ""],
+    ["zso_bp_ash12", "ash12", 13, 10, ""],
+    ["zso_bp_mod_silencer_556x45_coil", "mod_silencer_556x45_coil", 2, 4, ""],
+    ["zso_bp_mod_silencer_9x39_long", "mod_silencer_9x39_long", 2, 4, ""],
+    ["zso_bp_mod_silencer_762x51_ghillie", "mod_silencer_762x51_ghillie", 2, 4, ""]
+]
+
+let _i = 0
+while ( _i < ArrayLength(zso_blueprints) ) {
+    let _row = zso_blueprints[_i]
+    -- Use the game's own name for the item, in the player's language.
+    _row[4] = ItemGetName(_row[1])
+    if ( ItemExists(_row[0]) == false ) {
+        ItemBarterCreate(_row[0])
+        ItemSetName(_row[0],"Blueprint: " + _row[4])
+        ItemSetDescription(_row[0],"Keep it in your backpack or stash to craft the " + _row[4] + " at the workbench, under Extras. It is not used up. Each one needs " + String(_row[2]) + " Machined Gun Parts and " + String(_row[3]) + " weapon scrap.")
+        ItemSetPriceValue(_row[0],3000)
+        ItemSetWeight(_row[0],0.1)
+        ItemSetStackLimit(_row[0],1)
+        ItemSetSpriteInventory(_row[0],"zso_blueprint")
+        ItemSetSpriteIngame(_row[0],"zso_blueprint")
+    }
+    -- Added now, because the game builds its crafting list before the hideout opens.
+    -- Extras is the list the workbench shows; weapon recipes have no list of their own.
+    CraftingRecipeCreate(CraftingType_Extras,Base_Module_Workshop,1,[[_row[0],1],["zso_gun_parts",_row[2]],["scrap_weapon",_row[3]]],[_row[1],1])
+    _i += 1
+}
+
+-- container, blueprint, chance %
+let _drops = [
+    ["weapon_box_common", "zso_bp_svd", 2],
+    ["weapon_box_rare", "zso_bp_svd", 8],
+    ["human_expert_normal", "zso_bp_svd", 2],
+    ["phantom", "zso_bp_svd", 20],
+    ["zso_drop_bandit_marksman", "zso_bp_svd", 18],
+    ["weapon_box_common", "zso_bp_sr3mp", 2],
+    ["weapon_box_rare", "zso_bp_sr3mp", 7],
+    ["human_veteran_normal", "zso_bp_sr3mp", 2],
+    ["bandit_boss_lazar", "zso_bp_sr3mp", 20],
+    ["zso_drop_bandit_breacher", "zso_bp_sr3mp", 10],
+    ["weapon_box_rare", "zso_bp_as_val", 7],
+    ["safe", "zso_bp_as_val", 2],
+    ["human_veteran_normal", "zso_bp_as_val", 2],
+    ["bandit_boss_lazar", "zso_bp_as_val", 25],
+    ["zso_drop_hunter_stalker", "zso_bp_as_val", 15],
+    ["arman", "zso_bp_vintar_bc", 35],
+    ["weapon_box_legendary", "zso_bp_vintar_bc", 10],
+    ["zso_drop_hunter_stalker", "zso_bp_vintar_bc", 15],
+    ["weapon_box_legendary", "zso_bp_scar_h_1", 10],
+    ["air_drop", "zso_bp_scar_h_1", 10],
+    ["human_master_normal", "zso_bp_scar_h_1", 3],
+    ["zso_drop_crimson_recon", "zso_bp_scar_h_1", 12],
+    ["boss_condo", "zso_bp_aa12", 35],
+    ["air_drop", "zso_bp_aa12", 8],
+    ["zso_drop_bandit_breacher", "zso_bp_aa12", 4],
+    ["killa", "zso_bp_ak_308", 35],
+    ["weapon_box_legendary", "zso_bp_ak_308", 8],
+    ["human_master_normal", "zso_bp_ak_308", 3],
+    ["zso_drop_army_assault", "zso_bp_ak_308", 4],
+    ["bandit_boss_valentin", "zso_bp_mk47", 35],
+    ["air_drop", "zso_bp_mk47", 8],
+    ["human_master_normal", "zso_bp_mk47", 3],
+    ["zso_drop_watcher_zealot", "zso_bp_mk47", 8],
+    ["commander_voss", "zso_bp_val_heavy", 35],
+    ["rotking", "zso_bp_val_heavy", 20],
+    ["zso_drop_watcher_zealot", "zso_bp_val_heavy", 8],
+    ["commander_voss", "zso_bp_ash12", 30],
+    ["air_drop", "zso_bp_ash12", 6],
+    ["zso_drop_army_assault", "zso_bp_ash12", 4],
+    ["weapon_box_common", "zso_bp_mod_silencer_556x45_coil", 3],
+    ["weapon_box_rare", "zso_bp_mod_silencer_556x45_coil", 8],
+    ["safe", "zso_bp_mod_silencer_556x45_coil", 4],
+    ["human_veteran_normal", "zso_bp_mod_silencer_556x45_coil", 3],
+    ["weapon_box_common", "zso_bp_mod_silencer_9x39_long", 2],
+    ["weapon_box_rare", "zso_bp_mod_silencer_9x39_long", 8],
+    ["safe", "zso_bp_mod_silencer_9x39_long", 4],
+    ["human_expert_normal", "zso_bp_mod_silencer_9x39_long", 2],
+    ["zso_drop_hunter_stalker", "zso_bp_mod_silencer_9x39_long", 10],
+    ["weapon_box_rare", "zso_bp_mod_silencer_762x51_ghillie", 8],
+    ["safe", "zso_bp_mod_silencer_762x51_ghillie", 3],
+    ["phantom", "zso_bp_mod_silencer_762x51_ghillie", 25],
+    ["zso_drop_crimson_recon", "zso_bp_mod_silencer_762x51_ghillie", 12],
+    ["zso_drop_bandit_marksman", "zso_bp_mod_silencer_762x51_ghillie", 10]
+]
+let _d = 0
+while ( _d < ArrayLength(_drops) ) {
+    let _drop = _drops[_d]
+    if ( ChestExists(_drop[0]) ) {
+        ChestAddSpecialItem(_drop[0],_drop[1],_drop[2])
+    }
+    _d += 1
+}
+
+-- These guns now come from blueprints and loot, not from the shop.
+TraderRemoveItem("faction1","svd")
+TraderRemoveItem("faction1","sr3mp")
+TraderRemoveItem("crimson_trader_1","scar_h_1")
+TraderRemoveItem("crimson_trader_1","aa12")
+
+-- Hands back every blueprint the player is owed: one just used, or one learned in an older version.
+zso_give_back = func() {
+    let _full = false
+    let _n = 0
+    while ( _n < ArrayLength(zso_blueprints) ) {
+        let _id = zso_blueprints[_n][0]
+        if ( FileDataRead(_id,0) == 1 ) {
+            if ( InventoryAdd({ item : _id, quantity : 1 }) ) {
+                FileDataWrite(_id,0)
+            } else {
+                _full = true
+            }
+        }
+        _n += 1
+    }
+    if ( _full ) {
+        CoopNotice("No room for your blueprint. Free some backpack space: you get it back next time you enter the hideout.",6)
+    }
+}
+
+EventAssignFunction("craft_completed",func(_item,_quantity) {
+    let _found = false
+    let _n = 0
+    while ( _n < ArrayLength(zso_blueprints) ) {
+        if ( zso_blueprints[_n][1] == _item ) {
+            FileDataWrite(zso_blueprints[_n][0],1)
+            _found = true
+        }
+        _n += 1
+    }
+    if ( _found ) {
+        zso_give_back()
+    }
+})
+
+EventAssignFunction("enter_hub",func() {
+    TimerCreate(2,func(_t) { zso_give_back() })
+})
+ShowDebugMessage("[ZS Overhaul] blueprints loaded")

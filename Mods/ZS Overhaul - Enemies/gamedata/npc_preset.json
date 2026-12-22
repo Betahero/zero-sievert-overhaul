@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "usage": "npc_preset",
+  "data": {
+    "crimson_intermediate": {
+      "ammo_value": 2
+    },
+    "crimson_skilled": {
+      "ammo_value": 3
+    },
+    "crimson_expert": {
+      "ammo_value": 4
+    },
+    "green_army_intermediate": {
+      "ammo_value": 2
+    },
+    "green_army_skilled": {
+      "ammo_value": 3
+    },
+    "green_army_expert": {
+      "ammo_value": 4
+    }
+  }
+}
