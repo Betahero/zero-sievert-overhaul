@@ -1,0 +1,32 @@
+-- ZS Overhaul: Survival
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+-- Hunger and thirst fall more slowly in raids.
+StatDrainSet("food",0.75,"raid")
+StatDrainSet("water",0.8,"raid")
+
+-- Healing in a fight takes longer. Times are in steps, 60 per second.
+if ( ItemExists("medikit_1") ) { ItemMedicalSetDuration("medikit_1",240) }
+if ( ItemExists("medikit_2") ) { ItemMedicalSetDuration("medikit_2",180) }
+if ( ItemExists("medikit_3") ) { ItemMedicalSetDuration("medikit_3",120) }
+if ( ItemExists("medikit_long") ) { ItemMedicalSetHp("medikit_long",80) }
+if ( ItemExists("bandage") ) { ItemMedicalSetDuration("bandage",180) }
+if ( ItemExists("bandage_sterilizzata") ) { ItemMedicalSetHp("bandage_sterilizzata",20) }
+if ( ItemExists("med_wound_1") ) { ItemMedicalSetWound("med_wound_1",20) }
+
+-- Alcohol clears less radiation, so pills matter.
+if ( ItemExists("vodka") ) { ItemConsumableSetRadiation("vodka",-0.7) }
+if ( ItemExists("whisky") ) { ItemConsumableSetRadiation("whisky",-1.5) }
+
+-- A heavy hit leaves a wound, which lowers maximum health until treated.
+EventAssignFunction("player_damaged",func(_player,_damage,_hp_after) {
+    if ( _damage >= 35 and _hp_after > 0 ) {
+        if ( GameIsInRaid() ) {
+            PlayerAddWound(3)
+        }
+    }
+})
+ShowDebugMessage("[ZS Overhaul] survival loaded")

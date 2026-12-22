@@ -1,0 +1,96 @@
+{
+  "version": 0,
+  "usage": "ai_profiles",
+  "data": {
+    "bandit": {
+      "traits": {
+        "aggression": [
+          0.6,
+          0.9
+        ],
+        "risk_tolerance": [
+          0.55,
+          0.85
+        ],
+        "patience": [
+          0.1,
+          0.35
+        ],
+        "teamwork": [
+          0.1,
+          0.35
+        ]
+      },
+      "abandonment": {
+        "health_ratio": 0.25
+      },
+      "engagement": {
+        "advance_weight": 3.2,
+        "hold_weight": 0.4
+      },
+      "pursuit": {
+        "search_seconds": 25
+      }
+    },
+    "green_army": {
+      "traits": {
+        "aggression": [
+          0.45,
+          0.6
+        ],
+        "patience": [
+          0.65,
+          0.8
+        ],
+        "teamwork": [
+          0.9,
+          1
+        ]
+      },
+      "interception": {
+        "chance": 0.8,
+        "hold_max_seconds": 4
+      },
+      "flank": {
+        "chance": 1,
+        "cooldown_seconds": 6
+      },
+      "engagement": {
+        "flank_weight": 2
+      },
+      "pursuit": {
+        "search_seconds": 45
+      }
+    },
+    "crimson_corp": {
+      "traits": {
+        "patience": [
+          0.7,
+          0.9
+        ],
+        "reposition_preference": [
+          0.65,
+          0.85
+        ],
+        "teamwork": [
+          0.9,
+          1
+        ]
+      },
+      "interception": {
+        "chance": 0.9,
+        "hold_max_seconds": 5
+      },
+      "flank": {
+        "chance": 1,
+        "cooldown_seconds": 5
+      },
+      "engagement": {
+        "flank_weight": 2.5
+      },
+      "pursuit": {
+        "search_seconds": 50
+      }
+    }
+  }
+}

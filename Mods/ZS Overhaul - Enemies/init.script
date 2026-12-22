@@ -1,0 +1,3 @@
+-- ZS Overhaul: Enemies
+-- The changes are in the gamedata folder.
+ShowDebugMessage("[ZS Overhaul] enemy data loaded")
