@@ -6,7 +6,7 @@ import colorsys, json, os, re, sys, struct, zlib
 GD = sys.argv[1]
 NAMES = sys.argv[2] if len(sys.argv) > 2 else '-'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods')
-VER = 'v0.4.3'
+VER = 'v0.6.1'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -142,6 +142,7 @@ KIT_TRADERS = {'bar':8,'faction1':12,'crimson_trader_1':12}
 # so grenades (4, Krampus's Gift 3) and canned meat, fish and pet food (4) are not in here.
 STACK_KIT = {1:5, 4:2}
 STACK_INJECTOR = 3
+STACK_SMALL = {'anti_bleed_gel':4,'bandage':4,'bandage_military':4,'bandage_sterilizzata':4,'pills_anti_rad':4}
 STACK_FOOD = {1:3, 2:2, 4:2}
 KITS = ['medikit_1','medikit_2','medikit_3','medikit_long','med_wound_1','med_wound_2']
 # Cells of everything in those groups that covers more than one (from the size of its inventory picture).
@@ -540,7 +541,7 @@ files['Enemies'] = {
  'gamedata/roaming.json': js('roaming',0,{'spawning':{'templates':templates,'maps':ROAMING}})}
 
 crow = ''.join('    ["%s", %s, %s, %s, %s, %s, %s],\n' % ((c,)+v) for c,v in CHESTS.items()).rstrip(',\n')
-stacks = {}
+stacks = dict(STACK_SMALL)
 for i in KITS: stacks[i] = STACK_KIT[CELLS.get(i,1)]
 for i in load('injector.json'): stacks[i] = STACK_INJECTOR
 for i in load('consumable.json'): stacks[i] = STACK_FOOD[CELLS.get(i,1)]
@@ -567,7 +568,7 @@ while ( _i < ArrayLength(_chests) ) {
 }
 
 -- Hold the key and move the mouse over a container: every item it passes goes to the backpack.
--- Bigger stacks for first aid kits, injectors, food and drinks.
+-- Bigger stacks for medicine, injectors, food and drinks.
 %s
 zso_hovered = undefined
 zso_no_room = undefined

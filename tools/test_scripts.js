@@ -85,6 +85,8 @@ for(const i of ['medikit_1','medikit_2','medikit_3','medikit_long','med_wound_1'
 assert.strictEqual(lim('med_wound_2'),2);for(const i in I)assert.strictEqual(lim(i),3)
 assert.deepStrictEqual(['bread','water_bottle','pasta','tushonka_meat','bandage','grenade_f1'].map(lim),[3,2,2,4,4,4])
 for(const i in F)assert(lim(i)>=2,i)
+for(const i of ['anti_bleed_gel','bandage','bandage_military','bandage_sterilizzata','pills_anti_rad'])assert.strictEqual(lim(i),4)
+for(const i in M)assert(lim(i)>=(i==='med_wound_2'?2:4),i)
 // changing the loot key
 const draw=(o={})=>{pressed=o.key?o.key.charCodeAt(0):0;click=o.click||false;[mx,my]=o.at||[0,0];label='';fire('draw_gui');pressed=0;click=false;return label},btn=[1400,950]
 assert.strictEqual(draw(),'','the bar shows only with a container open');fire('container_opened',{},'x',true);assert(/key: H\./.test(draw()))

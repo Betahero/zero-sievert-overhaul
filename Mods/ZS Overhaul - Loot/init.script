@@ -54,7 +54,9 @@ while ( _i < ArrayLength(_chests) ) {
 }
 
 -- Hold the key and move the mouse over a container: every item it passes goes to the backpack.
--- Bigger stacks for first aid kits, injectors, food and drinks.
+-- Bigger stacks for medicine, injectors, food and drinks.
+if ( ItemExists("anti_bleed_gel") ) { ItemSetStackLimit("anti_bleed_gel",4) }
+if ( ItemExists("bandage_military") ) { ItemSetStackLimit("bandage_military",4) }
 if ( ItemExists("medikit_1") ) { ItemSetStackLimit("medikit_1",5) }
 if ( ItemExists("medikit_2") ) { ItemSetStackLimit("medikit_2",5) }
 if ( ItemExists("medikit_3") ) { ItemSetStackLimit("medikit_3",5) }
