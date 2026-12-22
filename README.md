@@ -1,6 +1,6 @@
-# ZS Overhaul (v0.5.0, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.4.3, for ZERO Sievert 1.5.1)
 
-Install: copy the six folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
+Install: copy the five folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
@@ -11,16 +11,6 @@ To use another key, open any container, click the bar under its grid and press a
 (3 is the middle button, 4 and 5 are the side buttons). Click the bar again to cancel. The key is kept per save.
 It only picks up: mods have no safe way to put items into a container. Ctrl+click or double-click does that in the normal game.
 
-Tiers (the Tiers folder): found weapons, armor, backpacks and attachments can be T1 to T5, 10% to 50% better than normal.
-A badge in the corner shows the tier. A gun with an asterisk is normal but has an upgraded part (T1 to T3) you can take off.
-Each of the nine bosses has a 1% chance to drop a named legendary (T6, 60% better) weapon, and 1% for a named legendary backpack.
-Upgraded gear is only found: no recipes, not sold by traders. Rate of fire never changes, a mod can't set it for one single gun.
-Traders pay the normal price for tiered guns and armor. Lasers and torches have no tiers. Collection quests want normal items.
-To change the drop rates, edit the numbers at the top of `Mods/ZS Overhaul - Tiers/init.script`.
-Before switching the Tiers folder off, know that the game removes tiered backpacks, upgraded attachments and legendaries from the
-save for good. Tiered guns and armor only turn back to normal.
-
-New in v0.5.0: the Tiers folder.
 New in v0.4.3: bigger stacks (Loot folder). One-cell first aid kits 5, the four-cell Professional medikit 2, injectors 3,
 one-cell food 3, bigger food and drinks 2. Bandages, pills, grenades and anything that already stacked higher are unchanged.
 New in v0.4.2: the loot key can be a mouse button.
@@ -32,4 +22,3 @@ New in v0.3.0: six new mutants (Howler, Bloater, Blood Blink, Alpha Wolf, Venom 
 six new human squads, those squads show up about twice as often, and blueprints drop from more places.
 
 Tune: change the numbers at the top of `tools/build.py`, run it, then run `tools/test_scripts.js`.
-The Tiers folder has its own pair: `tools/build_tiers.py` and `tools/test_tiers.js`.
