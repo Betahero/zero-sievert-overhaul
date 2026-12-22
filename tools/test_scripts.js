@@ -39,9 +39,9 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>{clock+=5000;msgs.push(s)},ShowDe
  obj_enemy_ghoul:'obj_enemy_ghoul',obj_enemy_blink:'obj_enemy_blink',obj_enemy_spider:'obj_enemy_spider',
  CraftingType_Extras:10,Base_Module_Workshop:12,CoopNotice:s=>msgs.push(s),
  InventoryAdd:l=>{need(l.item);clock+=2;if(full)return false;const m=Math.max(1,stack(l.item));bag.push({item:l.item,quantity:Math.min(l.quantity,m),durability:l.durability,mods:l.mods});return true},
- InventoryGetItems:()=>[...bag],InventoryIsOpen:()=>open,ItemGetStackLimit:i=>stack(i),ItemGetCategory:i=>W[i]?'weapon':'other',Ord:c=>c.charCodeAt(0),KeyboardCheck:k=>held===k,KeyboardCheckPressed:k=>pressed===k,MouseGuiX:()=>mx,MouseGuiY:()=>my,MouseCheckButtonPressed:b=>b===1&&click,mb_left:1,fa_center:1,fa_middle:1,DrawRectangle:()=>{},DrawText:(x,y,t)=>{label=t},
+ InventoryGetItems:()=>[...bag],InventoryIsOpen:()=>open,ItemGetStackLimit:i=>stack(i),ItemGetCategory:i=>W[i]?'weapon':'other',Ord:c=>c.charCodeAt(0),KeyboardCheck:k=>held===k,KeyboardCheckPressed:k=>pressed===k,MouseGuiX:()=>mx,MouseGuiY:()=>my,MouseCheckButtonPressed:b=>b===(click===true?1:click),MouseCheckButton:b=>mheld===b,mb_left:1,mb_middle:3,mb_side1:4,mb_side2:5,fa_center:1,fa_middle:1,DrawRectangle:()=>{},DrawText:(x,y,t)=>{label=t},
  LootTake:l=>{const i=chest.indexOf(l);assert(i>=0,'took an item that is not in the container');chest.splice(i,1);return true}}
-let pressed=0,mx=0,my=0,click=false,label='',open=false,held=0,chest=[];const stack=i=>W[i]?1:10
+let pressed=0,mx=0,my=0,click=false,mheld=0,label='',open=false,held=0,chest=[];const stack=i=>W[i]?1:10
 for(const s of ['ItemSetName','ItemSetDescription','ItemSetPriceValue','ItemSetWeight','ItemSetStackLimit','ItemSetSpriteInventory','ItemSetSpriteIngame'])g[s]=need
 vm.createContext(g)
 const fire=(e,...a)=>(ev[e]||[]).forEach(f=>f(...a))
@@ -76,15 +76,20 @@ over(c3,'stash');over(c3,'trader');over(c3,'player inventory');assert.strictEqua
 full=true;const said=msgs.length;over(c3);over(c3);assert.deepStrictEqual([chest.length,msgs.length],[1,said+1]);chest.push({item:'bandage',quantity:9});const was=total();over(chest[1]);assert.strictEqual(total(),was);assert.deepStrictEqual([bag[1].quantity,chest[1].quantity],[10,2])
 full=false;held=0;step();held=72;over(c3);assert.strictEqual(chest.length,1);held=0
 // changing the loot key
-const draw=(o={})=>{pressed=o.key?o.key.charCodeAt(0):0;click=!!o.click;[mx,my]=o.at||[0,0];label='';fire('draw_gui');pressed=0;click=false;return label},btn=[1400,950]
-assert.strictEqual(draw(),'','the bar shows only with a container open');fire('container_opened',{},'x',true);assert(/Hold H/.test(draw()))
-draw({key:'K'});assert(!save.zso_loot_key);draw({click:true});assert(/Hold H/.test(draw()))
+const draw=(o={})=>{pressed=o.key?o.key.charCodeAt(0):0;click=o.click||false;[mx,my]=o.at||[0,0];label='';fire('draw_gui');pressed=0;click=false;return label},btn=[1400,950]
+assert.strictEqual(draw(),'','the bar shows only with a container open');fire('container_opened',{},'x',true);assert(/key: H\./.test(draw()))
+draw({key:'K'});assert(!save.zso_loot_key);draw({click:true});assert(/key: H\./.test(draw()))
 assert(/Press a letter/.test(draw({click:true,at:btn})));assert(/another/.test(draw({key:'F'})));held=72;over(c3);assert.strictEqual(chest.length,1);held=0
-assert(/Hold K/.test(draw({key:'K'})));assert.strictEqual(save.zso_loot_key,'K')
+assert(/key: K\./.test(draw({key:'K'})));assert.strictEqual(save.zso_loot_key,'K')
 draw({click:true,at:btn});draw({click:true,at:btn});draw({key:'P'});assert.strictEqual(save.zso_loot_key,'K')
 bag=[];chest=[{item:'vodka',quantity:1}];held=72;over(chest[0]);assert.strictEqual(chest.length,1);held=75;over(chest[0]);assert.strictEqual(chest.length,0)
-over(bag[0],'player inventory');assert(/Ctrl/.test(draw()));assert(/Hold K/.test(draw()));assert.strictEqual(bag.length,1);held=0
-draw({click:true,at:btn});open=false;assert.strictEqual(draw({key:'P'}),'');open=true;fire('container_opened',{},'x',false);assert(/Hold K/.test(draw()))
+over(bag[0],'player inventory');assert(/Ctrl/.test(draw()));assert(/key: K\./.test(draw()));assert.strictEqual(bag.length,1);held=0
+draw({click:true,at:btn});open=false;assert.strictEqual(draw({key:'P'}),'');open=true;fire('container_opened',{},'x',false);assert(/key: K\./.test(draw()))
+// mouse buttons 3 to 5 work too, left and right never become the key
+for(const[b,n]of[[3,'Mouse 3'],[4,'Mouse 4'],[5,'Mouse 5']]){
+ draw({click:true,at:btn});draw({click:2});assert.notStrictEqual(save.zso_loot_key,n);assert(draw({click:b}).includes('key: '+n));assert.strictEqual(save.zso_loot_key,n);fire('container_opened',{},'x',false)
+ bag=[];chest=[{item:'vodka',quantity:1}];held=75;mheld=0;over(chest[0]);held=77;over(chest[0]);assert.strictEqual(chest.length,1);held=0;mheld=b;over(chest[0]);assert.strictEqual(chest.length,0);mheld=0}
+draw({click:4});assert.strictEqual(save.zso_loot_key,'Mouse 5')
 // new mutants
 let id=1;const spawn=(type,obj,r)=>{roll=r;const n={id:id++,obj,npc_id:type,npc_name:N[type].name,hp:N[type].hp,x:0,y:0,state:'mutant_patrol',target:-4,quest_contract_is_me:false};fire('npc_spawned',n,type);return n}
 let h=spawn('ghoul','obj_enemy_ghoul',5),b=spawn('ghoul','obj_enemy_ghoul',20),o=spawn('ghoul','obj_enemy_ghoul',60)

@@ -140,6 +140,20 @@ zso_asking = false
 zso_bag_hover = false
 zso_taken_key = false
 
+-- Mouse buttons are "Mouse 3" (middle), "Mouse 4" and "Mouse 5" (side). Left and right already move items and open menus.
+zso_key_down = func(_key) {
+    if ( _key == "Mouse 3" ) { return MouseCheckButton(mb_middle) }
+    if ( _key == "Mouse 4" ) { return MouseCheckButton(mb_side1) }
+    if ( _key == "Mouse 5" ) { return MouseCheckButton(mb_side2) }
+    return KeyboardCheck(Ord(_key))
+}
+
+zso_set_key = func(_key) {
+    zso_loot_key = _key
+    FileDataWrite("zso_loot_key",_key)
+    zso_asking = false
+}
+
 -- "other inventory" is an open container or body. The stash and traders have names of their own, so they are left alone.
 EventAssignFunction("inventory_item_hover",func(_loot,_where) {
     if ( _where == "other inventory" ) {
@@ -181,21 +195,22 @@ EventAssignFunction("draw_gui",func() {
                     if ( _letter == "F" or _letter == "J" or _letter == "M" ) {
                         zso_taken_key = true
                     } else {
-                        zso_loot_key = _letter
-                        FileDataWrite("zso_loot_key",_letter)
-                        zso_asking = false
+                        zso_set_key(_letter)
                         _n = ArrayLength(zso_letters)
                     }
                 }
                 _n += 1
             }
+            if ( MouseCheckButtonPressed(mb_middle) ) { zso_set_key("Mouse 3") }
+            if ( MouseCheckButtonPressed(mb_side1) ) { zso_set_key("Mouse 4") }
+            if ( MouseCheckButtonPressed(mb_side2) ) { zso_set_key("Mouse 5") }
         }
-        let _text = "Hold " + zso_loot_key + " to loot. Click to change key"
-        if ( zso_bag_hover and KeyboardCheck(Ord(zso_loot_key)) ) {
+        let _text = "Loot key: " + zso_loot_key + ". Click to change"
+        if ( zso_bag_hover and zso_key_down(zso_loot_key) ) {
             _text = "Ctrl+click puts an item in"
         }
         if ( zso_asking ) {
-            _text = "Press a letter, or click to cancel"
+            _text = "Press a letter or mouse button 3-5"
             if ( zso_taken_key ) {
                 _text = "The game uses that one. Press another"
             }
@@ -213,7 +228,7 @@ EventAssignFunction("draw_gui",func() {
 ObjectAddScript("obj_player","step_normal_event",func(_player) {
     let _loot = zso_hovered
     zso_hovered = undefined
-    if ( KeyboardCheck(Ord(zso_loot_key)) and zso_asking == false ) {
+    if ( zso_key_down(zso_loot_key) and zso_asking == false ) {
         if ( _loot != undefined and InventoryIsOpen() ) {
             if ( _loot != zso_no_room and _loot.quantity > 0 ) {
                 zso_pick_up(_loot)
