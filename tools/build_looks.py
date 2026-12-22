@@ -5,7 +5,7 @@ import csv, json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, 'looks'))
 import art, icons
 from PIL import Image
-REF = sys.argv[1]; VER = 'v0.6.0'
+REF = sys.argv[1]; VER = 'v0.6.2'
 OUT = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Weapon Looks')
 
 def load(f):
@@ -97,12 +97,17 @@ for k, n, inv, game, (ox, oy) in lines:
     s += [f'ItemSetSpriteInventory("{k}","{i}")', f'ItemSetSpriteIngame("{k}","{g}")', f'ItemSetName("{k}",{q(n)})']
 s += ['', '-- The upgraded parts and legendary guns of the Tiers folder wear the same pictures.', 'let _dress = func(_prefix,_rows) {', '    let _n = 0', '    while ( _n < ArrayLength(_rows) ) {',
  '        let _id = _prefix + _rows[_n][0]', '        if ( ItemExists(_id) ) {', '            ItemSetSpriteInventory(_id,"zso_look_" + _rows[_n][1])', '            ItemSetSpriteIngame(_id,"zso_hold_" + _rows[_n][2])', '        }', '        _n += 1', '    }', '}']
-s.append('let _parts = [' + ','.join(f'["{k}","{i}","{g}"]' for k, n, i, g, o in lines if k in M) + ']')
-s.append('let _guns = [' + ','.join(f'["{k}","{i}","{g}"]' for k, n, i, g, o in lines if k in W) + ']')
-s += [f'_dress("zso_t{t}_",_parts)' for t in range(1, 6)] + ['_dress("zso_t6_",_guns)', '', '-- The Blueprints folder loads first and copied the old names.',
- 'let _bp = func(_id,_name) {', '    if ( ItemExists("zso_bp_" + _id) ) {', '        ItemSetName("zso_bp_" + _id,"Blueprint: " + _name)', '    }', '}']
+# One row per line: the game refuses to load a script with a line longer than 4095 characters.
+def rows(var, group): return [f'let {var} = ['] + ',\n'.join(f'    ["{k}","{i}","{g}"]' for k, n, i, g, o in lines if k in group).split('\n') + [']']
+s += rows('_parts', M) + rows('_guns', W)
+s += [f'_dress("zso_t{t}_",_parts)' for t in range(1, 6)] + ['_dress("zso_t6_",_guns)', '', '-- The Blueprints folder loads first and copied the old names.']
 bp = open(os.path.join(OUT, '..', 'ZS Overhaul - Blueprints', 'init.script'), encoding='utf-8').read()
-s += [f'_bp("{i}",{q({**NAMES, **PNAMES}[i])})' for i in re.findall(r'\["zso_bp_(\w+)", "\1", \d+, \d+, ""\]', bp)]
+text = re.search(r'ItemSetDescription\(_row\[0\],(.*)\)\n', bp).group(1)   # the blueprint's own description, with the new name in it
+for old, new in (('_row[4]', '_name'), ('_row[2]', '_parts_needed'), ('_row[3]', '_scrap_needed')): text = text.replace(old, new)
+assert '_row' not in text
+s += ['let _bp = func(_id,_name,_parts_needed,_scrap_needed) {', '    if ( ItemExists("zso_bp_" + _id) ) {', '        ItemSetName("zso_bp_" + _id,"Blueprint: " + _name)', f'        ItemSetDescription("zso_bp_" + _id,{text})', '    }', '}']
+found = re.findall(r'\["zso_bp_(\w+)", "\1", (\d+), (\d+), ""\]', bp); assert found
+s += [f'_bp("{i}",{q({**NAMES, **PNAMES}[i])},{a},{b})' for i, a, b in found]
 s.append('ShowDebugMessage("[ZS Overhaul] weapon looks loaded")')
 open(os.path.join(OUT, 'init.script'), 'w', newline='\n').write('\n'.join(s) + '\n')
 open(os.path.join(OUT, 'meta.ini'), 'w', newline='\n').write(f'[mod]\nname=ZS Overhaul - Weapon Looks\ndescription=Redrawn guns and attachments that look and are named like the real ones.\nversion={VER}\nauthor=Eriq\ntags=weapons,sprites,overhaul\nid=zsoverhaul.looks\ncoop=required\n')
