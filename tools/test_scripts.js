@@ -3,12 +3,12 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert')
 const GD=process.argv[2],MODS=path.join(__dirname,'..','Mods')
 const load=f=>JSON.parse(fs.readFileSync(path.join(GD,f),'utf8').replace(/^\uFEFF/,'').replace(/^\s*\/\/.*$/gm,'').replace(/,(\s*[}\]])/g,'$1')).data
-const W=load('weapon.json'),P=load('w_mod.json'),B=load('barter.json'),M=load('medication.json'),F=load('consumable.json'),C=load('chest.json'),T=load('trader.json')
+const W=load('weapon.json'),P=load('w_mod.json'),B=load('barter.json'),M=load('medication.json'),F=load('consumable.json'),C=load('chest.json'),I=load('injector.json'),G=load('grenade.json'),T=load('trader.json')
 const N=load('npc.json')
 const mj=(m,f)=>JSON.parse(fs.readFileSync(path.join(MODS,'ZS Overhaul - '+m,'gamedata',f),'utf8')).data
 for(const[k,v]of Object.entries(mj('Enemies','npc.json')))N[k]={...(N[v.copy_from]||N[k]||{}),...v}
 Object.assign(C,mj('Enemies','chest.json'))
-const items=new Set([W,P,B,M,F].flatMap(Object.keys)),vanilla=new Set(items)
+const items=new Set([W,P,B,M,F,I,G].flatMap(Object.keys)),vanilla=new Set(items)
 // The game stops a script when a loop is still running after one second. Slow calls move this clock.
 let clock=0,loaded=false,full=false
 const calls=[],filters={},timers=[],boom=[],noise=[],mods={},drops={};let live=[],bleed=0,roll=50
@@ -42,7 +42,8 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>{clock+=5000;msgs.push(s)},ShowDe
  InventoryGetItems:()=>[...bag],InventoryIsOpen:()=>open,ItemGetStackLimit:i=>stack(i),ItemGetCategory:i=>W[i]?'weapon':'other',Ord:c=>c.charCodeAt(0),KeyboardCheck:k=>held===k,KeyboardCheckPressed:k=>pressed===k,MouseGuiX:()=>mx,MouseGuiY:()=>my,MouseCheckButtonPressed:b=>b===(click===true?1:click),MouseCheckButton:b=>mheld===b,mb_left:1,mb_middle:3,mb_side1:4,mb_side2:5,fa_center:1,fa_middle:1,DrawRectangle:()=>{},DrawText:(x,y,t)=>{label=t},
  LootTake:l=>{const i=chest.indexOf(l);assert(i>=0,'took an item that is not in the container');chest.splice(i,1);return true}}
 let pressed=0,mx=0,my=0,click=false,mheld=0,label='',open=false,held=0,chest=[];const stack=i=>W[i]?1:10
-for(const s of ['ItemSetName','ItemSetDescription','ItemSetPriceValue','ItemSetWeight','ItemSetStackLimit','ItemSetSpriteInventory','ItemSetSpriteIngame'])g[s]=need
+for(const s of ['ItemSetName','ItemSetDescription','ItemSetPriceValue','ItemSetWeight','ItemSetSpriteInventory','ItemSetSpriteIngame'])g[s]=need
+const limits={};g.ItemSetStackLimit=(i,n)=>{need(i);limits[i]=n}
 vm.createContext(g)
 const fire=(e,...a)=>(ev[e]||[]).forEach(f=>f(...a))
 g.__now=()=>clock;g.__tick=t=>{assert(clock-t<=1000,'script loop ran longer than a second');return true}
@@ -75,6 +76,15 @@ over(c3,'stash');over(c3,'trader');over(c3,'player inventory');assert.strictEqua
 // full backpack: says so once, leaves the item, still tops up stacks
 full=true;const said=msgs.length;over(c3);over(c3);assert.deepStrictEqual([chest.length,msgs.length],[1,said+1]);chest.push({item:'bandage',quantity:9});const was=total();over(chest[1]);assert.strictEqual(total(),was);assert.deepStrictEqual([bag[1].quantity,chest[1].quantity],[10,2])
 full=false;held=0;step();held=72;over(c3);assert.strictEqual(chest.length,1);held=0
+// home-cooked food stays apart from found food
+bag=[{item:'vodka',quantity:1,created_from_player:true}];chest=[{item:'vodka',quantity:1,created_from_player:false}];held=72;over(chest[0]);assert.deepStrictEqual(bag.map(x=>x.quantity),[1,1]);held=0;chest=[c3]
+// stack sizes: only ever bigger, and the numbers Eriq asked for
+const was0=i=>(M[i]||F[i]||I[i]||G[i]||B[i]||{basic:{stack_max:0}}).basic.stack_max,lim=i=>limits[i]||was0(i)
+for(const i in limits)assert(limits[i]>was0(i),i)
+for(const i of ['medikit_1','medikit_2','medikit_3','medikit_long','med_wound_1'])assert.strictEqual(lim(i),5)
+assert.strictEqual(lim('med_wound_2'),2);for(const i in I)assert.strictEqual(lim(i),3)
+assert.deepStrictEqual(['bread','water_bottle','pasta','tushonka_meat','bandage','grenade_f1'].map(lim),[3,2,2,4,4,4])
+for(const i in F)assert(lim(i)>=2,i)
 // changing the loot key
 const draw=(o={})=>{pressed=o.key?o.key.charCodeAt(0):0;click=o.click||false;[mx,my]=o.at||[0,0];label='';fire('draw_gui');pressed=0;click=false;return label},btn=[1400,950]
 assert.strictEqual(draw(),'','the bar shows only with a container open');fire('container_opened',{},'x',true);assert(/key: H\./.test(draw()))
