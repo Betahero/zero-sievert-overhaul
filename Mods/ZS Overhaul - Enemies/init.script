@@ -9,23 +9,8 @@ SpriteLoad("zso_spore","sprites/spore.png",1,0,8,8)
 SoundLoad("zso_howl","sounds/howl.ogg")
 
 -- enemy, sprites (idle, moving, dead), body container, colour swaps
-let _looks = [
-    ["zso_howler","s_ghoul_idle","s_ghoul_move","s_ghoul_dead","zso_drop_howler",[["#968177","#C3CBD0"],["#7A6560","#95A4AB"],["#5F4C4B","#6C7F89"],["#B0A18B","#F3F5F6"],["#453738","#4E5C63"],["#4C423D","#5A6B73"],["#3E3431","#48555C"],["#312726","#374146"],["#5A5247","#6E828B"]]],
-    ["zso_bloater","s_ghoul_idle","s_ghoul_move","s_ghoul_dead","zso_drop_bloater",[["#968177","#63A832"],["#7A6560","#4D8822"],["#5F4C4B","#3B681A"],["#B0A18B","#86BF5E"],["#453738","#2B4C13"],["#4C423D","#315716"],["#3E3431","#274611"],["#312726","#1E350D"],["#5A5247","#3C6A1B"]]],
-    ["zso_blood_blink","s_blink_idle","s_blink_run","s_blink_dead","zso_drop_blood_blink",[["#506275","#A8313B"],["#2B3545","#5C1B20"],["#B3C2CA","#F28C94"],["#333E4A","#6A1F25"],["#1C222C","#3B1115"],["#727B80","#D63E4B"]]],
-    ["zso_alpha_wolf","s_lupo_idle1","s_lupo_run","s_lupo_dead","zso_drop_alpha_wolf",[["#3A4450","#9B634B"],["#1C232D","#503326"],["#282F37","#6B4434"],["#14181F","#37231B"],["#859AA9","#FEFEFE"],["#6C8294","#E5D0C7"],["#4A5965","#BB846D"]]],
-    ["zso_venom_spider","s_enemy_spider_idle","s_enemy_spider_move","s_enemy_spider_dead","zso_drop_venom_spider",[["#382D36","#205529"],["#5B4F58","#379045"],["#211A20","#133218"],["#262225","#173D1E"],["#5A565A","#399749"]]],
-    ["zso_ironhide","s_enemy_cinghiale_idle","s_enemy_cinghiale_run","s_enemy_cinghiale_dead","zso_drop_ironhide",[["#7B4B3B","#4F5A64"],["#603B2E","#3E464F"],["#422920","#2B3136"],["#8E5744","#5B6874"],["#321F18","#202529"],["#36231D","#24292E"],["#241F1D","#1D2125"],["#2C1E19","#1E2227"],["#3C2720","#282D33"],["#605E5E","#55616C"],["#4A3D3A","#3A424A"]]],
-    ["zso_bandit_breacher","s_bandit_coat_idle","s_bandit_coat_move","s_bandit_coat_dead","zso_drop_bandit_breacher",[["#3A6262","#933F2B"],["#1F3535","#4F2217"],["#2C4B4B","#703021"],["#132222","#32160F"],["#58858D","#CE593C"],["#497373","#AF4C33"],["#233C3C","#5A271A"],["#1B2E2E","#451E14"],["#132020","#30150E"],["#365257","#7F3725"],["#2D4747","#6C2F1F"]]],
-    ["zso_bandit_marksman","s_bandit_expert_idle","s_bandit_expert_run","s_bandit_expert_dead","zso_drop_bandit_marksman",[["#810532","#2B3313"],["#3A6262","#4E5D23"],["#1F3535","#2A3213"],["#5A0529","#1F250E"],["#58858D","#6E8231"],["#310314","#111408"],["#172524","#1E230D"],["#220311","#0D0F06"],["#233336","#2A3213"]]],
-    ["zso_army_assault","s_ga_standard_3_idle","s_ga_standard_3_move","s_ga_standard_3_dead","zso_drop_army_assault",[["#455945","#795A23"],["#2A362B","#4A3715"],["#171E18","#291E0C"],["#192019","#2C200D"]]],
-    ["zso_crimson_recon","s_cc_recon_idle","s_cc_recon_move","s_cc_recon_dead","zso_drop_crimson_recon",[["#853545","#615858"],["#A0474B","#796D6D"],["#6F313E","#554D4D"],["#37181F","#2A2626"],["#52202A","#3B3636"],["#B4505A","#897C7C"],["#632C2E","#4B4444"],["#C7585D","#948989"],["#441E26","#342F2F"],["#220E13","#191717"],["#6F3137","#544C4C"],["#7B3639","#5C5454"]]],
-    ["zso_hunter_stalker","s_hunter_coat_idle","s_hunter_coat_move","s_hunter_coat_dead","zso_drop_hunter_stalker",[["#5A4E44","#303C5E"],["#1B1B22","#111520"],["#423934","#242C45"],["#907858","#4A5C90"],["#796755","#404F7C"],["#262018","#141826"],["#37302A","#1E253A"],["#282320","#161B2A"],["#3B3B4A","#252D47"],["#594A36","#2E3959"],["#4B3F34","#27314C"],["#24242D","#161C2B"]]],
-    ["zso_watcher_zealot","s_watcher_3_idle","s_watcher_3_move","s_watcher_3_dead","zso_drop_watcher_zealot",[["#364F66","#673977"],["#1F2938","#371F3F"],["#859AA9","#BB84CE"],["#121820","#201225"],["#161F28","#29172F"]]]
-]
-let _i = 0
-while ( _i < ArrayLength(_looks) ) {
-    let _r = _looks[_i]
+-- One call per enemy and no loop: the game stops a script whose loop runs longer than a second.
+let _look = func(_r) {
     if ( NpcExists(_r[0]) ) {
         let _idle = SpriteCreateRecoloured(_r[0] + "_idle",SpriteGet(_r[1]),_r[5])
         let _move = SpriteCreateRecoloured(_r[0] + "_move",SpriteGet(_r[2]),_r[5])
@@ -40,8 +25,19 @@ while ( _i < ArrayLength(_looks) ) {
             NpcSetChestDropped(_r[0],_r[4])
         }
     }
-    _i += 1
 }
+_look(["zso_howler","s_ghoul_idle","s_ghoul_move","s_ghoul_dead","zso_drop_howler",[["#968177","#C3CBD0"],["#7A6560","#95A4AB"],["#5F4C4B","#6C7F89"],["#B0A18B","#F3F5F6"],["#453738","#4E5C63"],["#4C423D","#5A6B73"],["#3E3431","#48555C"],["#312726","#374146"],["#5A5247","#6E828B"]]])
+_look(["zso_bloater","s_ghoul_idle","s_ghoul_move","s_ghoul_dead","zso_drop_bloater",[["#968177","#63A832"],["#7A6560","#4D8822"],["#5F4C4B","#3B681A"],["#B0A18B","#86BF5E"],["#453738","#2B4C13"],["#4C423D","#315716"],["#3E3431","#274611"],["#312726","#1E350D"],["#5A5247","#3C6A1B"]]])
+_look(["zso_blood_blink","s_blink_idle","s_blink_run","s_blink_dead","zso_drop_blood_blink",[["#506275","#A8313B"],["#2B3545","#5C1B20"],["#B3C2CA","#F28C94"],["#333E4A","#6A1F25"],["#1C222C","#3B1115"],["#727B80","#D63E4B"]]])
+_look(["zso_alpha_wolf","s_lupo_idle1","s_lupo_run","s_lupo_dead","zso_drop_alpha_wolf",[["#3A4450","#9B634B"],["#1C232D","#503326"],["#282F37","#6B4434"],["#14181F","#37231B"],["#859AA9","#FEFEFE"],["#6C8294","#E5D0C7"],["#4A5965","#BB846D"]]])
+_look(["zso_venom_spider","s_enemy_spider_idle","s_enemy_spider_move","s_enemy_spider_dead","zso_drop_venom_spider",[["#382D36","#205529"],["#5B4F58","#379045"],["#211A20","#133218"],["#262225","#173D1E"],["#5A565A","#399749"]]])
+_look(["zso_ironhide","s_enemy_cinghiale_idle","s_enemy_cinghiale_run","s_enemy_cinghiale_dead","zso_drop_ironhide",[["#7B4B3B","#4F5A64"],["#603B2E","#3E464F"],["#422920","#2B3136"],["#8E5744","#5B6874"],["#321F18","#202529"],["#36231D","#24292E"],["#241F1D","#1D2125"],["#2C1E19","#1E2227"],["#3C2720","#282D33"],["#605E5E","#55616C"],["#4A3D3A","#3A424A"]]])
+_look(["zso_bandit_breacher","s_bandit_coat_idle","s_bandit_coat_move","s_bandit_coat_dead","zso_drop_bandit_breacher",[["#3A6262","#933F2B"],["#1F3535","#4F2217"],["#2C4B4B","#703021"],["#132222","#32160F"],["#58858D","#CE593C"],["#497373","#AF4C33"],["#233C3C","#5A271A"],["#1B2E2E","#451E14"],["#132020","#30150E"],["#365257","#7F3725"],["#2D4747","#6C2F1F"]]])
+_look(["zso_bandit_marksman","s_bandit_expert_idle","s_bandit_expert_run","s_bandit_expert_dead","zso_drop_bandit_marksman",[["#810532","#2B3313"],["#3A6262","#4E5D23"],["#1F3535","#2A3213"],["#5A0529","#1F250E"],["#58858D","#6E8231"],["#310314","#111408"],["#172524","#1E230D"],["#220311","#0D0F06"],["#233336","#2A3213"]]])
+_look(["zso_army_assault","s_ga_standard_3_idle","s_ga_standard_3_move","s_ga_standard_3_dead","zso_drop_army_assault",[["#455945","#795A23"],["#2A362B","#4A3715"],["#171E18","#291E0C"],["#192019","#2C200D"]]])
+_look(["zso_crimson_recon","s_cc_recon_idle","s_cc_recon_move","s_cc_recon_dead","zso_drop_crimson_recon",[["#853545","#615858"],["#A0474B","#796D6D"],["#6F313E","#554D4D"],["#37181F","#2A2626"],["#52202A","#3B3636"],["#B4505A","#897C7C"],["#632C2E","#4B4444"],["#C7585D","#948989"],["#441E26","#342F2F"],["#220E13","#191717"],["#6F3137","#544C4C"],["#7B3639","#5C5454"]]])
+_look(["zso_hunter_stalker","s_hunter_coat_idle","s_hunter_coat_move","s_hunter_coat_dead","zso_drop_hunter_stalker",[["#5A4E44","#303C5E"],["#1B1B22","#111520"],["#423934","#242C45"],["#907858","#4A5C90"],["#796755","#404F7C"],["#262018","#141826"],["#37302A","#1E253A"],["#282320","#161B2A"],["#3B3B4A","#252D47"],["#594A36","#2E3959"],["#4B3F34","#27314C"],["#24242D","#161C2B"]]])
+_look(["zso_watcher_zealot","s_watcher_3_idle","s_watcher_3_move","s_watcher_3_dead","zso_drop_watcher_zealot",[["#364F66","#673977"],["#1F2938","#371F3F"],["#859AA9","#BB84CE"],["#121820","#201225"],["#161F28","#29172F"]]])
 
 -- No "let" here: event functions can only see mod variables.
 -- new mutant, normal mutant, chance %, name, health
