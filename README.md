@@ -1,6 +1,6 @@
-# ZS Overhaul (v0.5.0, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.6.0, for ZERO Sievert 1.5.1)
 
-Install: copy the six folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
+Install: copy the seven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
@@ -20,6 +20,10 @@ To change the drop rates, edit the numbers at the top of `Mods/ZS Overhaul - Tie
 Before switching the Tiers folder off, know that the game removes tiered backpacks, upgraded attachments and legendaries from the
 save for good. Tiered guns and armor only turn back to normal.
 
+Weapon Looks (the Weapon Looks folder): new pictures and real names for all 72 guns and 291 attachments. It only changes looks and names,
+so it can be switched on or off at any time. Quest texts and other written text still use the game's own gun names.
+
+New in v0.6.0: the Weapon Looks folder.
 New in v0.5.0: the Tiers folder.
 New in v0.4.3: bigger stacks (Loot folder). One-cell first aid kits 5, the four-cell Professional medikit 2, injectors 3,
 one-cell food 3, bigger food and drinks 2. Bandages, pills, grenades and anything that already stacked higher are unchanged.
@@ -33,3 +37,6 @@ six new human squads, those squads show up about twice as often, and blueprints 
 
 Tune: change the numbers at the top of `tools/build.py`, run it, then run `tools/test_scripts.js`.
 The Tiers folder has its own pair: `tools/build_tiers.py` and `tools/test_tiers.js`.
+Weapon Looks has its own too: `tools/build_looks.py <reference folder>` and `node tools/test_looks.js <reference folder>`. The pictures are
+drawn as text in `tools/looks/`, the names are in `tools/weapon_names.json` and `tools/build_looks.py`. The reference folder holds the
+game's own data and pictures, which are not in this repository.
