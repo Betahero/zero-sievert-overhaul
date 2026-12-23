@@ -1,0 +1,459 @@
+-- ZS Overhaul: Test Room
+-- One plain underground room behind an open hatch near the train. It answers two questions before a real bunker is built:
+-- do enemies find their way around walls a mod adds, and is the room the same on both computers in co-op.
+-- Written by tools/build_room.py, which puts the walls and floors in.
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+-- No "let" for these: event functions can only see mod variables.
+-- ---------------- numbers to tune ----------------
+-- maps with a hatch
+zst_maps = [MAP_forest,MAP_makeshift_camp,MAP_industrial_area,MAP_swamp]
+-- seconds between two calls that send the enemies to a player in the room
+zst_call_every = 15
+-- where things stand, in tiles from the room's corner
+zst_ladder = [17,16]
+zst_ghouls = [[5,4],[7,4]]
+zst_bandits = [[30,17]]
+zst_lamps = [[5,5],[17,5],[29,5],[5,15],[17,15],[29,15]]
+-- -------------------------------------------------
+
+zst_w = 36
+zst_h = 21
+-- the walls as rectangles in tiles: left, top, right, bottom
+zst_walls = [[0,0,36,3],[0,3,1,21],[11,3,13,13],[23,3,25,7],[35,3,36,21],[3,8,9,12],[27,8,33,12],[23,12,25,21],[11,18,13,21],[1,20,11,21],[13,20,23,21],[25,20,35,21]]
+-- pictures from the game's own bunker: floor, wall face, wall top
+zst_floor = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,0,0,0,0,0,0,842,842,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,0],
+    [0,842,842,0,0,0,0,0,0,842,842,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,0],
+    [0,842,842,0,0,0,0,0,0,842,842,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,0],
+    [0,842,842,0,0,0,0,0,0,842,842,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0,0,842,842,842,842,842,842,842,842,842,842,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+]
+zst_face = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,0,0,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,0,0,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,0],
+    [0,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,0,0,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,0,0,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1911,1913,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1943,1945,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,1911,1912,1912,1912,1912,1913,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1911,1912,1912,1912,1912,1913,0,0,0],
+    [0,0,0,1943,1944,1944,1944,1944,1945,0,0,1911,1913,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1943,1944,1944,1944,1944,1945,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,1943,1945,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+]
+zst_top = [
+    [1152,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1153,1152,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1153,1152,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1153],
+    [1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1879,1881,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,992,993,993,993,993,994,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,992,993,993,993,993,994,0,0,1024],
+    [1026,0,0,1024,0,0,0,0,1026,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,1024],
+    [1026,0,0,1879,1880,1880,1880,1880,1881,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1879,1880,1880,1880,1880,1881,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,1879,1881,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,992,994,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,992,994,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024,1026,0,0,0,0,0,0,0,0,0,0,1024],
+    [1184,993,993,993,993,993,993,993,993,993,993,1185,1184,993,993,993,993,993,993,993,993,993,993,1185,1184,993,993,993,993,993,993,993,993,993,993,1185],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+]
+
+SpriteLoad("zst_hatch","sprites/hatch.png",1,false,12,12)
+SpriteLoad("zst_ladder","sprites/ladder.png",1,false,12,12)
+zst_pictures = [SpriteGet("zst_hatch"),SpriteGet("zst_ladder")]
+
+zst_checked = false
+zst_ready = false
+zst_x = 0
+zst_y = 0
+zst_hatch_x = 0
+zst_hatch_y = 0
+zst_door = undefined
+zst_code = 0
+zst_twin = "waiting for the host"
+zst_wait = 5
+zst_timer = -1
+
+-- The game hands out references; this gets the thing itself, so its values can be read and changed.
+zst_self = func(_ref) {
+    if ( _ref == undefined or _ref == -1 ) {
+        return undefined
+    }
+    let _found = ObjectGetAllInstances(_ref)
+    if ( ArrayLength(_found) > 0 ) {
+        return _found[0]
+    }
+    return undefined
+}
+
+zst_map = func() {
+    return zst_self(GetInstanceOfObject("obj_map_generator"))
+}
+
+zst_reset = func() {
+    zst_checked = false
+    zst_ready = false
+    zst_door = undefined
+    zst_code = 0
+    zst_twin = "waiting for the host"
+    zst_wait = 5
+}
+
+zst_inside = func(_px,_py) {
+    return zst_ready and _px > zst_x and _py > zst_y and _px < zst_x + zst_w * 16 and _py < zst_y + zst_h * 16
+}
+
+-- ---------------- the room ----------------
+-- Tile 32 is the black nothing between the game's own underground rooms.
+zst_empty = func(_cx,_cy) {
+    let _row = 0
+    while ( _row < zst_h ) {
+        let _col = 0
+        while ( _col < zst_w ) {
+            if ( TileGet("indoor_floor",(_cx + _col) * 16 + 8,(_cy + _row) * 16 + 8) != 32 ) {
+                return false
+            }
+            _col += 1
+        }
+        _row += 1
+    }
+    return true
+}
+
+zst_build = func(_map) {
+    -- The game fills its underground from the top left, so ours starts looking at the bottom right.
+    let _cx = _map.g_indoor_w - zst_w - 17
+    let _cy = _map.g_indoor_h - zst_h - 17
+    let _try = 0
+    while ( _try < 5 and zst_empty(_cx,_cy) == false ) {
+        _cx -= zst_w + 8
+        _try += 1
+    }
+    if ( _try == 5 ) {
+        ShowDebugMessage("[ZS Overhaul] test room: no free space on this map")
+        return
+    }
+    zst_x = _cx * 16
+    zst_y = _cy * 16
+    let _row = 0
+    while ( _row < zst_h ) {
+        let _col = 0
+        while ( _col < zst_w ) {
+            let _tx = zst_x + _col * 16 + 8
+            let _ty = zst_y + _row * 16 + 8
+            if ( zst_floor[_row][_col] != 0 ) {
+                TileSet("indoor_floor",_tx,_ty,zst_floor[_row][_col])
+            }
+            if ( zst_face[_row][_col] != 0 ) {
+                TileSet("indoor_wall_below",_tx,_ty,zst_face[_row][_col])
+            }
+            if ( zst_top[_row][_col] != 0 ) {
+                TileSet("indoor_wall_above",_tx,_ty,zst_top[_row][_col])
+            }
+            _col += 1
+        }
+        _row += 1
+    }
+    let _n = 0
+    while ( _n < ArrayLength(zst_walls) ) {
+        let _r = zst_walls[_n]
+        SolidAdd(zst_x + _r[0] * 16,zst_y + _r[1] * 16,zst_x + _r[2] * 16,zst_y + _r[3] * 16)
+        _n += 1
+    }
+    -- The kind of door the game puts on its own buildings. It has to be looked up while all of them are awake.
+    let _door = zst_self(GetInstanceOfObject("obj_indoor"))
+    if ( _door != undefined ) {
+        zst_door = _door.object_index
+    }
+    zst_ready = true
+}
+
+-- The game works out where enemies can walk once, right after step 16 of making a map. The player already exists
+-- then, and this runs every frame, so the room is there in time and the game's own enemy map includes it.
+ObjectAddScript("obj_player","step_normal_event",func(_player) {
+    if ( zst_checked == false ) {
+        let _map = zst_map()
+        if ( _map != undefined ) {
+            if ( _map.state >= 16 ) {
+                zst_checked = true
+                if ( _map.state == 16 and ArrayContains(zst_maps,_map.area) ) {
+                    zst_build(_map)
+                }
+            }
+        }
+    }
+})
+EventAssignFunction("player_spawn",func() {
+    zst_reset()
+})
+
+-- ---------------- hatch and ladder ----------------
+ObjectCreate("zst_mark")
+ObjectSetScript("zst_mark","create_event",func(_mark) {
+    let _m = zst_self(_mark)
+    if ( _m != undefined ) {
+        _m.depth = 90
+    }
+})
+ObjectSetScript("zst_mark","draw_normal_event",func(_mark) {
+    let _m = zst_self(_mark)
+    if ( _m != undefined ) {
+        let _which = 0
+        if ( zst_inside(_m.x,_m.y) ) {
+            _which = 1
+        }
+        DrawSpriteExt(zst_pictures[_which],0,_m.x,_m.y,1,1,0,16777215,1)
+    }
+})
+
+-- A way from one point to another. Both points are the middle of a tile.
+zst_way = func(_id,_x,_y,_to_x,_to_y,_label) {
+    ObjectSpawn("zst_mark",_x,_y)
+    let _made = undefined
+    if ( zst_door != undefined ) {
+        _made = zst_self(InstanceCreate(_x - 8,_y - 8,zst_door))
+    }
+    if ( _made != undefined ) {
+        _made.tele_x = _to_x
+        _made.tele_y = _to_y
+        _made.custom_text = _label
+    } else {
+        if ( _id == "down" ) {
+            InteractableAdd("zst_down",_x,_y,20,_label,func(_i,_p) {
+                PlayerSetPosition(zst_x + zst_ladder[0] * 16 + 8,zst_y + zst_ladder[1] * 16 + 8)
+            })
+        } else {
+            InteractableAdd("zst_up",_x,_y,20,_label,func(_i,_p) {
+                PlayerSetPosition(zst_hatch_x,zst_hatch_y)
+            })
+        }
+    }
+}
+
+zst_open = func(_x,_y) {
+    let _dy = -16
+    while ( _dy <= 16 ) {
+        let _dx = -16
+        while ( _dx <= 16 ) {
+            if ( CollisionWalkable(_x + _dx,_y + _dy) == false ) {
+                return false
+            }
+            _dx += 16
+        }
+        _dy += 16
+    }
+    return true
+}
+
+-- The first open spot around the train stop, nearest first. No chance involved, so both computers pick the same one.
+zst_find_hatch = func(_map) {
+    let _sx = _map.train_stop_x * 96
+    let _sy = _map.train_stop_y * 96 + 56
+    let _far = 96
+    while ( _far <= 480 ) {
+        let _n = 0
+        while ( _n < 16 ) {
+            let _turn = 270 + _n * 22.5
+            let _x = Floor((_sx + Dcos(_turn) * _far) / 16) * 16 + 8
+            let _y = Floor((_sy - Dsin(_turn) * _far) / 16) * 16 + 8
+            if ( zst_open(_x,_y) ) {
+                zst_hatch_x = _x
+                zst_hatch_y = _y
+                return true
+            }
+            _n += 1
+        }
+        _far += 32
+    }
+    return false
+}
+
+-- One number for everything that must be equal on both computers.
+zst_make_code = func() {
+    let _code = (zst_x + zst_y * 7 + zst_hatch_x * 3 + zst_hatch_y * 11) % 99991
+    let _row = 0
+    while ( _row < zst_h ) {
+        let _col = 0
+        while ( _col < zst_w ) {
+            let _tx = zst_x + _col * 16 + 8
+            let _ty = zst_y + _row * 16 + 8
+            _code = (_code * 31 + TileGet("indoor_floor",_tx,_ty) + TileGet("indoor_wall_below",_tx,_ty) * 3 + TileGet("indoor_wall_above",_tx,_ty) * 7) % 99991
+            _col += 1
+        }
+        _row += 1
+    }
+    return _code
+}
+
+EventAssignFunction("map_generated",func(_area,_generator,_owner) {
+    if ( zst_ready ) {
+        let _map = zst_map()
+        if ( zst_find_hatch(_map) == false ) {
+            ShowDebugMessage("[ZS Overhaul] test room: no open spot for the hatch")
+            zst_ready = false
+            return
+        }
+        let _lx = zst_x + zst_ladder[0] * 16 + 8
+        let _ly = zst_y + zst_ladder[1] * 16 + 8
+        zst_way("down",zst_hatch_x,zst_hatch_y,_lx,_ly,"Climb down (test room)")
+        zst_way("up",_lx,_ly,zst_hatch_x,zst_hatch_y,"Climb up")
+        let _n = 0
+        while ( _n < ArrayLength(zst_lamps) ) {
+            LightAdd(zst_x + zst_lamps[_n][0] * 16,zst_y + zst_lamps[_n][1] * 16,"general")
+            _n += 1
+        }
+        zst_code = zst_make_code()
+        if ( _owner ) {
+            CoopStateSet("code",zst_code)
+            _n = 0
+            while ( _n < ArrayLength(zst_ghouls) ) {
+                InstanceCreate(zst_x + zst_ghouls[_n][0] * 16 + 8,zst_y + zst_ghouls[_n][1] * 16 + 8,obj_enemy_ghoul)
+                _n += 1
+            }
+            _n = 0
+            while ( _n < ArrayLength(zst_bandits) ) {
+                NpcSpawn("bandit_novice",zst_x + zst_bandits[_n][0] * 16 + 8,zst_y + zst_bandits[_n][1] * 16 + 8)
+                _n += 1
+            }
+        }
+    }
+})
+
+-- ---------------- the enemies get called ----------------
+zst_player_inside = func() {
+    let _slots = CoopGetPlayers()
+    let _n = 0
+    while ( _n < ArrayLength(_slots) ) {
+        let _ref = CoopGetPlayerInstance(_slots[_n])
+        let _p = zst_self(_ref)
+        if ( _p != undefined ) {
+            if ( zst_inside(_p.x,_p.y) ) {
+                return _ref
+            }
+        }
+        _n += 1
+    }
+    return undefined
+}
+
+zst_call = func(_ref) {
+    let _prey = zst_self(_ref)
+    let _all = ObjectGetAllInstances(obj_enemy_ghoul)
+    let _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        let _m = _all[_n]
+        if ( zst_inside(_m.x,_m.y) and _m.state != "mutant_alert" ) {
+            _m.last_seen_x = _prey.x
+            _m.last_seen_y = _prey.y
+            _m.enemy_seen = true
+            _m.search_target_id = _ref
+            _m.state = "mutant_alert"
+        }
+        _n += 1
+    }
+    _all = ObjectGetAllInstances(obj_npc_human_parent)
+    _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        if ( zst_inside(_all[_n].x,_all[_n].y) ) {
+            NpcSetAiTarget(_all[_n],_ref)
+        }
+        _n += 1
+    }
+}
+
+zst_second = func() {
+    if ( zst_ready and GameIsInRaid() ) {
+        let _host_code = CoopStateGet("code",-1)
+        if ( _host_code == -1 ) {
+            zst_twin = "waiting for the host"
+        } else {
+            if ( _host_code == zst_code ) {
+                zst_twin = "yes"
+            } else {
+                zst_twin = "NO, the host has " + String(_host_code)
+            }
+        }
+        if ( CoopIsAuthority() ) {
+            let _ref = zst_player_inside()
+            if ( _ref == undefined ) {
+                zst_wait = 5
+            } else {
+                zst_wait -= 1
+                if ( zst_wait <= 0 ) {
+                    zst_wait = zst_call_every
+                    zst_call(_ref)
+                }
+            }
+        }
+    }
+}
+
+EventAssignFunction("enter_raid",func() {
+    if ( TimerExists(zst_timer) == false ) {
+        zst_timer = TimerCreate(1,func(_t) { zst_second() },true)
+    }
+})
+EventAssignFunction("exit_train",func() {
+    if ( zst_ready ) {
+        CoopNotice("Test room: there is an open hatch near the train.",6)
+    }
+})
+EventAssignFunction("enter_hub",func() {
+    zst_reset()
+})
+
+EventAssignFunction("draw_gui",func() {
+    if ( zst_ready ) {
+        let _p = zst_self(GetInstanceOfObject("obj_player"))
+        if ( _p != undefined ) {
+            if ( zst_inside(_p.x,_p.y) and InventoryIsOpen() == false ) {
+                DrawRectangle(30,150,560,300,"#000000",0.6)
+                DrawText(46,160,"Test room, code " + String(zst_code))
+                if ( CoopIsActive() ) {
+                    DrawText(46,205,"Same room as the host: " + zst_twin)
+                } else {
+                    DrawText(46,205,"Playing alone")
+                }
+                DrawText(46,250,"Enemies are sent to you every " + String(zst_call_every) + " s")
+            }
+        }
+    }
+})
+ShowDebugMessage("[ZS Overhaul] test room loaded")

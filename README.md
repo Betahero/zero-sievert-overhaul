@@ -1,6 +1,6 @@
-# ZS Overhaul (v0.8.0, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.9.0, for ZERO Sievert 1.5.1)
 
-Install: copy the eight folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
+Install: copy the nine folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
@@ -37,6 +37,12 @@ Bosses (the Bosses folder): five big enemies with their own pictures (see `new-b
 How often they come is at the top of `Mods/ZS Overhaul - Bosses/init.script` (mutants) and in `tools/build_bosses.py` (armored men).
 In co-op a dead one shows one of the game's own bodies, because the game can't send a mod's picture safely.
 
+Test Room (the Test Room folder): a plain underground room for trying out walls before the real bunker is built. No key and no loot.
+On the Forest, Makeshift Camp, Industrial Area and Swamp maps an open hatch lies near the train. Two ghouls wait in the left
+part and a bandit in the right part, and they are sent to you every 15 seconds. The box on the left of the screen shows a room
+code. In co-op it also says if your room is the same as the host's. Switch the folder off when you don't need it.
+
+New in v0.9.0: the Test Room folder. The other folders are unchanged.
 New in v0.8.0: tiered backpacks have pockets with extra slots (Tiers folder).
 New in v0.7.2: in co-op, the joining player sees the new squads, the new mutants and their bodies correctly (Enemies folder).
 New in v0.7.1: a Bloater's burst stays at its body instead of sliding to the right (Enemies folder).
@@ -59,6 +65,7 @@ six new human squads, those squads show up about twice as often, and blueprints 
 Tune: change the numbers at the top of `tools/build.py`, run it, then run `tools/test_scripts.js`.
 The Tiers folder has its own pair: `tools/build_tiers.py` and `tools/test_tiers.js`.
 The Bosses folder too: `tools/build_bosses.py` and `tools/test_bosses.js`. Its pictures are drawn by `tools/bosses/art.py`.
+The Test Room folder: draw the plan in `tools/build_room.py`, run it, then run `node tools/test_room.js`.
 Weapon Looks has its own too: `tools/build_looks.py <reference folder>` and `node tools/test_looks.js <reference folder>`. The pictures are
 drawn as text in `tools/looks/`, the names are in `tools/weapon_names.json` and `tools/build_looks.py`. The reference folder holds the
 game's own data and pictures, which are not in this repository.
