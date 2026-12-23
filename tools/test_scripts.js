@@ -110,7 +110,7 @@ for(const[t,n]of[['blink','zso_blood_blink'],['wolf_brown','zso_alpha_wolf'],['s
 host=false;assert.strictEqual(spawn('ghoul','x',5).npc_id,'ghoul');host=true;raid=false;assert.strictEqual(spawn('ghoul','x',5).npc_id,'ghoul');raid=true
 // death: quest credit as the normal mutant, then own body loot, and only the Bloater bursts
 b.x=30;fire('npc_damaged',b,10,50,{});assert.strictEqual(b.npc_id,'zso_bloater');fire('npc_damaged',b,60,-5,{});assert.strictEqual(b.npc_id,'ghoul')
-fire('npc_died',b,'ghoul',{},false,30,0);assert.strictEqual(b.npc_id,'zso_bloater');assert.strictEqual(boom.length,1);assert(/^s_/.test(boom[0].sprite_index),'co-op crashes when a grenade wears a mod sprite');assert(boom[0].fuse_time===80&&boom[0].damage_max===70&&boom[0].x===30)
+fire('npc_died',b,'ghoul',{},false,30,0);assert.strictEqual(b.npc_id,'zso_bloater');assert.strictEqual(boom.length,1);assert(/^s_/.test(boom[0].sprite_index),'co-op crashes when a grenade wears a mod sprite');assert(boom[0].throw_min===0&&boom[0].detonation_point<=boom[0].distance_travelled,'the burst must stay at the body');assert(boom[0].fuse_time===80&&boom[0].damage_max===70&&boom[0].x===30)
 fire('npc_damaged',o,60,-5,{});fire('npc_died',o,'ghoul',{},false,0,0);assert.strictEqual(o.npc_id,'ghoul');assert.strictEqual(boom.length,1)
 // skin: every pose the game can pick is drawn in the new colours, and the game gets its own sprite back
 const POSES={ghoul:['s_ghoul_idle','s_ghoul_move','s_ghoul_attack1'],blink:['s_blink_idle','s_blink_run','s_blink_attack1'],spider:['s_enemy_spider_idle','s_enemy_spider_move'],
