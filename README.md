@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.7.0, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.7.1, for ZERO Sievert 1.5.1)
 
 Install: copy the eight folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -32,6 +32,7 @@ Bosses (the Bosses folder): five big enemies with their own pictures (see `new-b
 How often they come is at the top of `Mods/ZS Overhaul - Bosses/init.script` (mutants) and in `tools/build_bosses.py` (armored men).
 In co-op a dead one shows one of the game's own bodies, because the game can't send a mod's picture safely.
 
+New in v0.7.1: a Bloater's burst stays at its body instead of sliding to the right (Enemies folder).
 New in v0.7.0: the Bosses folder. The other folders are unchanged.
 New in v0.6.3: fixes the co-op crash when a Bloater bursts (Enemies folder). Every player needs the update.
 New in v0.6.2: Weapon Looks loads again. The game refused a script line that was too long.

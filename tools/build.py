@@ -6,7 +6,7 @@ import colorsys, json, os, re, sys, struct, zlib
 GD = sys.argv[1]
 NAMES = sys.argv[2] if len(sys.argv) > 2 else '-'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods')
-VER = 'v0.6.3'
+VER = 'v0.7.1'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -439,6 +439,10 @@ EventAssignFunction("npc_died",func(_npc,_npc_id,_killer,_offscreen,_x,_y) {
                         -- Must be one of the game's own sprites. In co-op the game sends a grenade's sprite as a bare number,
                         -- and a mod's sprite can have another number on the other computer, which crashes the game.
                         _g.sprite_index = SpriteGet("s_grenade_blast_chemical_32")
+                        -- The game still throws a grenade its minimum distance when asked for 0. This keeps it at the body.
+                        _g.throw_min = 0
+                        _g.detonation_point = 0.01
+                        _g.distance_travelled = 1
                         _g.fuse_time = %d
                         _g.damage_max = %d
                         _g.damage_min = %d
