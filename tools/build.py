@@ -6,7 +6,7 @@ import colorsys, json, os, re, sys, struct, zlib
 GD = sys.argv[1]
 NAMES = sys.argv[2] if len(sys.argv) > 2 else '-'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods')
-VER = 'v0.7.1'
+VER = 'v0.7.2'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -252,12 +252,20 @@ for k,(base,_,_,_,look,sp,_) in NEW_MUTANTS.items():
     poserows += '_swaps = %s\n' % tint(PALETTES[sp[0]],look)
     poserows += ''.join('_pose("%s","%s",SpriteFromKey("%s_%s"))\n' % (k,sp[i],k,n) for i,n in enumerate(('idle','move')))
     poserows += ''.join('_pose("%s","%s",SpriteCreateRecoloured("%s_%s",SpriteGet("%s"),_swaps))\n' % (k,x,k,x,x) for x in POSES[base])
+for k,(b,m,_) in VARIANT_LOOK.items():
+    poserows += ''.join('_pose("%s","%s_%s",SpriteFromKey("%s_%s"))\n' % (k,b,x,k,n) for x,n in (('idle','idle'),(m,'move')))
 drawrows = '\n'.join('ObjectAddScript("obj_enemy_%s","%s",%s)' % (b,e,f) for b in dict.fromkeys(v[0] for v in NEW_MUTANTS.values())
                      for e,f in (('draw_normal_event','zso_paint'),('draw_end_event','zso_unpaint')))
 mutrows = ',\n'.join('    ["%s","%s",%s,"%s",%s]' % (k,base,chance,name,f['hp']) for k,(base,name,chance,f,_,_,_) in NEW_MUTANTS.items())
 for k,(base,name,_,f,_,_,_) in NEW_MUTANTS.items(): npc[k] = dict(copy_from=base,name=name,**f)
 enemies = "-- ZS Overhaul: Enemies\n-- Most changes are in the gamedata folder. This script adds the new looks and the new mutants.\n" + API + """
 SoundLoad("zso_howl","sounds/howl.ogg")
+
+-- In co-op the game sends the sprites of enemies and bodies as bare numbers, and a mod's sprite can have another
+-- number on the other computer. So enemies and bodies keep the game's own sprites, and every computer puts the new
+-- colours on by itself.
+-- body container: normal body, recoloured body, enemy
+zso_bodies = {}
 
 -- enemy, sprites (idle, moving, dead), body container, colour swaps
 -- One call per enemy and no loop: the game stops a script whose loop runs longer than a second.
@@ -268,9 +276,10 @@ let _look = func(_r) {
         let _dead = SpriteCreateRecoloured(_r[0] + "_dead",SpriteGet(_r[3]),_r[5])
         -- Keep the normal look if the game could not make all three.
         if ( _idle != -1 and _move != -1 and _dead != -1 ) {
-            NpcSetSpriteIdle(_r[0],_idle)
-            NpcSetSpriteMoving(_r[0],_move)
-            NpcSetSpriteDead(_r[0],_dead)
+            NpcSetSpriteIdle(_r[0],SpriteGet(_r[1]))
+            NpcSetSpriteMoving(_r[0],SpriteGet(_r[2]))
+            NpcSetSpriteDead(_r[0],SpriteGet(_r[3]))
+            StructSet(zso_bodies,_r[4],[SpriteGet(_r[3]),_dead,_r[0]])
         }
         if ( ChestExists(_r[4]) ) {
             NpcSetChestDropped(_r[0],_r[4])
@@ -285,11 +294,12 @@ zso_mutants = [
 %s
 ]
 zso_howl_timer = -1
+zso_body_timer = -1
 zso_venom_left = 0
 zso_fall_x = 0
 zso_fall_y = 0
 
--- For each new mutant: pairs of a normal sprite and its recoloured copy.
+-- For each new enemy: pairs of a normal sprite and its recoloured copy.
 zso_skins = {}
 let _pose = func(_type,_from,_to) {
     if ( _to != -1 ) {
@@ -321,7 +331,7 @@ zso_row = func(_id) {
     return undefined
 }
 
--- The game chooses the sprite for every pose itself. So a new mutant wears its colours only while it is drawn,
+-- The game chooses the sprite for every pose itself. So a new enemy wears its colours only while it is drawn,
 -- and gets the game's own sprite back right after. Poses and their timing stay as the game made them.
 zso_paint = func(_npc) {
     let _m = zso_self(_npc)
@@ -354,6 +364,104 @@ zso_unpaint = func(_npc) {
 }
 %s
 
+-- The same for the human squads, which the game draws in its own way.
+FilterAssignFunction("npc_draw",func(_show,_npc) {
+    if ( StructExists(zso_self(_npc),"npc_id") ) {
+        zso_paint(_npc)
+    }
+    return _show
+})
+EventAssignFunction("npc_draw_end",func(_npc) {
+    zso_unpaint(_npc)
+})
+
+-- Bodies are containers. The number the game sends is chest_sprite, so only sprite_index gets the new colours.
+zso_body_object = -1
+zso_body_at = 0
+-- Done when a raid starts, because the loading of this script has no time left for a loop.
+zso_find_body_object = func() {
+    let _o = 0
+    while ( _o < 600 and zso_body_object == -1 ) {
+        if ( ObjectGetName(_o) == "obj_chest_general" ) {
+            zso_body_object = _o
+        }
+        _o += 1
+    }
+}
+
+zso_paint_body = func(_c) {
+    let _look = undefined
+    if ( StructExists(_c,"tipo") ) {
+        _look = StructGet(zso_bodies,_c.tipo)
+    }
+    if ( _look != undefined ) {
+        if ( _c.sprite_index == _look[0] ) {
+            _c.sprite_index = _look[1]
+        }
+    }
+}
+
+-- People fall over for a moment before their body shows. That picture is a thing of its own.
+zso_paint_falls = func() {
+    let _any = GetInstanceOfObject("obj_weapon_feel_fall")
+    if ( _any != -1 ) {
+        let _all = ObjectGetAllInstances(zso_self(_any).object_index)
+        let _n = 0
+        while ( _n < ArrayLength(_all) ) {
+            let _f = _all[_n]
+            let _body = undefined
+            if ( _f.waiting == false and InstanceExists(_f.chest) ) {
+                _body = zso_self(_f.chest)
+            }
+            if ( _body != undefined ) {
+                let _look = StructGet(zso_bodies,_body.tipo)
+                if ( _look != undefined ) {
+                    if ( _f.dead_spr == _look[0] ) {
+                        _f.dead_spr = _look[1]
+                    }
+                    let _poses = StructGet(zso_skins,_look[2])
+                    let _p = 0
+                    while ( _p < ArrayLength(_poses) ) {
+                        if ( _f.spr == _poses[_p][0] ) {
+                            _f.spr = _poses[_p][1]
+                        }
+                        _p += 1
+                    }
+                }
+            }
+            _n += 1
+        }
+    }
+}
+
+-- A raid has hundreds of containers. Look at the first and last few, where new bodies are, and at some others in turn.
+zso_paint_bodies = func() {
+    if ( zso_body_object == -1 or GameIsInRaid() == false ) {
+        return
+    }
+    zso_paint_falls()
+    let _all = ObjectGetAllInstances(zso_body_object)
+    let _count = ArrayLength(_all)
+    let _n = 0
+    while ( _n < 28 and _n < _count ) {
+        let _at = _n
+        if ( _count > 28 ) {
+            if ( _n >= 8 and _n < 16 ) {
+                _at = _count - 1 - (_n - 8)
+            }
+            if ( _n >= 16 ) {
+                if ( zso_body_at >= _count ) {
+                    zso_body_at = 0
+                }
+                _at = zso_body_at
+                zso_body_at += 1
+            }
+        }
+        zso_paint_body(_all[_at])
+        _n += 1
+    }
+}
+
 -- The falling animation of a boar has the normal colours. End it at once, which shows the body.
 zso_end_fall = func() {
     let _any = GetInstanceOfObject("obj_nw_anim_once")
@@ -382,14 +490,10 @@ EventAssignFunction("npc_spawned",func(_npc,_npc_id) {
                     let _m = zso_self(_npc)
                     if ( _m != undefined ) {
                         if ( _m.quest_contract_is_me != true ) {
-                            let _dead = SpriteFromKey(_r[0] + "_dead")
                             _m.zso_type = _r[0]
                             _m.zso_howl_at = 0
                             _m.npc_id = _r[0]
                             _m.npc_name = _r[3]
-                            if ( _dead != -1 ) {
-                                _m.sprite_dead = _dead
-                            }
                             if ( _r[0] == "zso_alpha_wolf" ) {
                                 -- The game's own switch for a wolf that fights alone instead of running to a pack.
                                 _m.prologue_relentless = true
@@ -421,6 +525,8 @@ EventAssignFunction("npc_damaged",func(_npc,_damage,_hp_after,_attacker) {
 
 EventAssignFunction("npc_died",func(_npc,_npc_id,_killer,_offscreen,_x,_y) {
     if ( _offscreen == false ) {
+        -- The body gets its sprite two steps later.
+        TimerCreate(0.05,func(_t) { zso_paint_bodies() })
         let _m = zso_self(_npc)
         if ( _m != undefined ) {
             if ( StructExists(_m,"zso_type") ) {
@@ -527,6 +633,10 @@ zso_second = func() {
 EventAssignFunction("enter_raid",func() {
     if ( TimerExists(zso_howl_timer) == false ) {
         zso_howl_timer = TimerCreate(1,func(_t) { zso_second() },true)
+    }
+    zso_find_body_object()
+    if ( TimerExists(zso_body_timer) == false ) {
+        zso_body_timer = TimerCreate(0.25,func(_t) { zso_paint_bodies() },true)
     }
 })
 EventAssignFunction("enter_hub",func() {

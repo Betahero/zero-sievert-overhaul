@@ -11,7 +11,7 @@ Object.assign(C,mj('Enemies','chest.json'))
 const items=new Set([W,P,B,M,F,I,G].flatMap(Object.keys)),vanilla=new Set(items)
 // The game stops a script when a loop is still running after one second. Slow calls move this clock.
 let clock=0,loaded=false,full=false
-const calls=[],filters={},timers=[],boom=[],noise=[],mods={},drops={};let live=[],bleed=0,roll=50
+const calls=[],filters={},timers=[],boom=[],noise=[],mods={},drops={};let live=[],bodies=[],tumbles=[],bleed=0,roll=50
 const ev={},save={},msgs=[],recipes=[],shop=[];const sprites={},once=[],draws={},falls=[];let cur='',host=true,bag=[],wound=0,raid=false
 const wq=k=>i=>{assert(W[i],i);return W[i].weapon[k]},ws=k=>(i,v)=>{assert(typeof v==='number'&&v>0,i+k+v);W[i].weapon[k]=v}
 const need=i=>assert(items.has(i),'missing item '+i)
@@ -28,11 +28,11 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>{clock+=5000;msgs.push(s)},ShowDe
  TraderAddItem:(t,i)=>{assert(T[t]);need(i);shop.push(i)},TraderRemoveItem:(t,i)=>{const n=T[t].items.length;T[t].items=T[t].items.filter(x=>x.item!==i);assert(T[t].items.length<n,t+i)},
  CraftingRecipeCreate:(p,m,l,inp,out)=>{assert(!loaded,'recipe added too late for the crafting list');assert([0,1,2,6,7,8,9,10].includes(p),'the workbench never shows this recipe type');assert(m===12);inp.forEach(x=>need(x[0]));need(out[0]);recipes.push([out[0],inp])},
  FileDataRead:(k,d)=>(clock+=2,k in save)?save[k]:d,FileDataWrite:(k,v)=>{save[k]=v},InventoryRemove:l=>{const i=bag.indexOf(l);if(i<0)return false;bag.splice(i,1);return true},
- SoundLoad:(n,f)=>assert(fs.existsSync(path.join(MODS,'ZS Overhaul - '+cur,f))),NpcExists:i=>i in N,SpriteGet:n=>n,
+ SoundLoad:(n,f)=>assert(fs.existsSync(path.join(MODS,'ZS Overhaul - '+cur,f))),NpcExists:i=>i in N,SpriteGet:n=>{assert(/^s_/.test(n),n);return n},
  SpriteCreateRecoloured:(k,sp,p)=>{clock+=60;assert(/^s_/.test(sp)&&p.length&&p.every(x=>x.every(c=>/^#[0-9A-F]{6}$/.test(c))));sprites[k]=k;return k},SpriteFromKey:k=>k in sprites?sprites[k]:-1,
- NpcSetSpriteIdle:(i,x)=>{assert(N[i]&&x);N[i].sprite_idle=x},NpcSetSpriteMoving:(i,x)=>{assert(N[i]&&x)},NpcSetSpriteDead:(i,x)=>{assert(N[i]&&x)},NpcSetChestDropped:(i,c)=>{assert(N[i]&&C[c]);N[i].chest_dropped=c},
- CoopIsAuthority:()=>host,Random:()=>roll,ObjectGetAllInstances:o=>o==='anim'?falls:typeof o==='string'?live.filter(n=>n.obj===o):o&&o.id?[o]:[],StructExists:(o,k)=>k in o,StructGet:(o,k)=>o[k],StructSet:(o,k,v)=>{o[k]=v},ArrayPush:(a,v)=>{a.push(v)},
- ObjectAddScript:(o,e,f)=>{assert(['draw_normal_event','draw_end_event','step_normal_event'].includes(e)&&f);(draws[o]=draws[o]||{})[e]=f},GetInstanceOfObject:()=>falls.length?falls[0]:-1,
+ NpcSetSpriteIdle:(i,x)=>{assert(N[i]&&x);N[i].sprite_idle=x},NpcSetSpriteMoving:(i,x)=>{assert(N[i]&&x);N[i].sprite_move=x},NpcSetSpriteDead:(i,x)=>{assert(N[i]&&x);N[i].sprite_dead=x},NpcSetChestDropped:(i,c)=>{assert(N[i]&&C[c]);N[i].chest_dropped=c},
+ CoopIsAuthority:()=>host,Random:()=>roll,ObjectGetAllInstances:o=>o==='anim'?falls:o==='tumble'?tumbles:o===214?bodies:typeof o==='string'?live.filter(n=>n.obj===o):o&&o.id?[o]:[],StructExists:(o,k)=>k in o,StructGet:(o,k)=>o[k],StructSet:(o,k,v)=>{o[k]=v},ArrayPush:(a,v)=>{a.push(v)},
+ ObjectAddScript:(o,e,f)=>{assert(['draw_normal_event','draw_end_event','step_normal_event'].includes(e)&&f);(draws[o]=draws[o]||{})[e]=f},ObjectGetName:n=>n===214?'obj_chest_general':n===215?'obj_chest_bag':'x',GetInstanceOfObject:o=>(o==='obj_weapon_feel_fall'?tumbles:falls)[0]||-1,
  NpcInstanceSetHp:(n,h)=>{n.hp=h},GrenadeSpawn:(i,x,y)=>{const z={id:99,grenade:i,x,y};boom.push(z);return z},FilterAssignFunction:(e,f)=>{filters[e]=f},
  PlayerAddBleed:n=>{bleed+=n},PlayerAddModifier:(k,st,v)=>{mods[k]=v},PlayerRemoveModifier:k=>{delete mods[k]},SoundPlayAt:()=>1,RoamingAddNoise:(x,y)=>noise.push([x,y]),
  PointDistance:(a,b,c,d)=>Math.hypot(a-c,b-d),InstanceExists:t=>!!(t&&t.id),TimerExists:h=>h>0,TimerCreate:(t,f,rep)=>{if(rep){timers.push(f);return timers.length}once.push(f);return 1000},
@@ -116,6 +116,17 @@ fire('npc_damaged',o,60,-5,{});fire('npc_died',o,'ghoul',{},false,0,0);assert.st
 const POSES={ghoul:['s_ghoul_idle','s_ghoul_move','s_ghoul_attack1'],blink:['s_blink_idle','s_blink_run','s_blink_attack1'],spider:['s_enemy_spider_idle','s_enemy_spider_move'],
  wolf_brown:['idle1','run','a1','a2','eat','idle2','ringhio','sleep','ululato'].map(x=>'s_lupo_'+x),boar:['idle','run','frenata','gore','hit','raspare','root','walk'].map(x=>'s_enemy_cinghiale_'+x)}
 for(const t in POSES){const d=draws['obj_enemy_'+t];for(const r of [0,99]){const n=spawn(t,'x',r);for(const p of POSES[t]){n.sprite_index=p;d.draw_normal_event(n);r?assert.strictEqual(n.sprite_index,p):assert(n.sprite_index.startsWith(n.npc_id+'_'),t+' '+p);d.draw_end_event(n);assert.strictEqual(n.sprite_index,p)}}}
+// co-op: no enemy or body ever holds a mod sprite the game would send, and every computer paints them itself
+const SQUADS=['zso_bandit_breacher','zso_bandit_marksman','zso_army_assault','zso_crimson_recon','zso_hunter_stalker','zso_watcher_zealot'],MUTS=['zso_howler','zso_bloater','zso_blood_blink','zso_alpha_wolf','zso_venom_spider','zso_ironhide']
+for(const k of[...SQUADS,...MUTS])for(const s of['sprite_idle','sprite_move','sprite_dead'])assert(/^s_/.test(N[k][s]),k+' '+s)
+assert(!('sprite_dead' in spawn('ghoul','x',5)))
+for(const k of SQUADS)for(const s of['sprite_idle','sprite_move']){const n={id:id++,npc_id:k,sprite_index:N[k][s]};assert.strictEqual(filters.npc_draw(true,n),true);assert.strictEqual(n.sprite_index,k+s.replace('sprite',''));fire('npc_draw_end',n);assert.strictEqual(n.sprite_index,N[k][s])}
+{const n={id:id++,npc_id:'zso_army_assault',sprite_index:'s_other'};assert.strictEqual(filters.npc_draw(false,n),false);fire('npc_draw_end',n);assert.strictEqual(n.sprite_index,'s_other')}
+const body=k=>({id:id++,tipo:k&&N[k].chest_dropped,chest_sprite:k?N[k].sprite_dead:'s_box',sprite_index:k?N[k].sprite_dead:'s_box',visible:true})
+fire('enter_raid');for(const total of[12,300]){bodies=[...SQUADS,...MUTS].map(k=>Object.assign(body(k),{k}));while(bodies.length<total)bodies.splice(6,0,body(''));host=false
+ for(let i=0;i<30;i++)timers[1]();for(const c of bodies){assert.strictEqual(c.sprite_index,c.k?c.k+'_dead':'s_box');assert(/^s_/.test(c.chest_sprite),'the number sent to the other player must stay the game\'s own')}host=true}
+{const c=Object.assign(body('zso_army_assault'),{});tumbles=[{id:id++,object_index:'tumble',waiting:true,chest:-4,spr:'s_x',dead_spr:-1},{id:id++,object_index:'tumble',waiting:false,chest:c,spr:N.zso_army_assault.sprite_move,dead_spr:c.chest_sprite}];bodies=[c];timers[1]()
+ assert.deepStrictEqual(tumbles.map(t=>[t.spr,t.dead_spr]),[['s_x',-1],['zso_army_assault_move','zso_army_assault_dead']]);tumbles=[];bodies=[]}
 // the Alpha Wolf stands its ground, normal wolves do not change
 assert.strictEqual(spawn('wolf_brown','x',0).prologue_relentless,true);assert.strictEqual(spawn('wolf_brown','x',99).prologue_relentless,undefined);assert.strictEqual(spawn('boar','x',0).prologue_relentless,undefined)
 // Ironhide: only its own falling animation is cut short
@@ -123,7 +134,7 @@ const iron=spawn('boar','x',0);falls.push({id:700,object_index:'anim',sprite_ind
 fire('npc_damaged',iron,300,-5,{});fire('npc_died',iron,'boar',{},false,0,0);later();assert.deepStrictEqual(falls.map(f=>f.image_index),[0,7]);assert.strictEqual(iron.npc_id,'zso_ironhide')
 // howl: once, wakes those in range only, then rests
 const pl={id:500,x:200,y:10};live=[h,{...o,id:90,x:300,state:'mutant_patrol'},{...o,id:91,x:900,state:'mutant_patrol'}]
-fire('enter_raid');fire('enter_raid');assert.strictEqual(timers.length,1);timers[0]();assert.strictEqual(noise.length,0)
+fire('enter_raid');fire('enter_raid');assert.strictEqual(timers.length,2);timers[0]();assert.strictEqual(noise.length,0)
 h.state='mutant_alert';h.target=pl;timers[0]();timers[0]();assert.strictEqual(noise.length,1);assert.strictEqual(live[1].state,'mutant_alert');assert.strictEqual(live[1].search_target_id,pl);assert.strictEqual(live[2].state,'mutant_patrol')
 for(let i=0;i<26;i++)timers[0]();assert.strictEqual(noise.length,2)
 // bites: damage unchanged, bleed or a slow that wears off
