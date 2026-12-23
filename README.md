@@ -1,6 +1,6 @@
-# ZS Overhaul (v0.6.3, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.7.0, for ZERO Sievert 1.5.1)
 
-Install: copy the seven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
+Install: copy the eight folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
@@ -23,6 +23,16 @@ save for good. Tiered guns and armor only turn back to normal.
 Weapon Looks (the Weapon Looks folder): new pictures and real names for all 72 guns and 291 attachments. It only changes looks and names,
 so it can be switched on or off at any time. Quest texts and other written text still use the game's own gun names.
 
+Bosses (the Bosses folder): five big enemies with their own pictures (see `new-bosses.png`).
+- Brute: a giant mutant. About half of the raids outside the mall and the power plant have one.
+- Behemoth (boss): slams the ground when you are close. A dark mark on the ground shows it almost a second before. Step back.
+- Broodmother (boss): throws acid, hatches three spiders at two thirds and again at one third of its health, and its bite slows you.
+- Juggernaut: a big bandit with a PKM. His plates stop half of the damage from the front. Shoot him from the side or behind.
+- The Warden (boss): plates stop more than half from the front, until half of his health is gone. Then they break and he calls three guards.
+How often they come is at the top of `Mods/ZS Overhaul - Bosses/init.script` (mutants) and in `tools/build_bosses.py` (armored men).
+In co-op a dead one shows one of the game's own bodies, because the game can't send a mod's picture safely.
+
+New in v0.7.0: the Bosses folder. The other folders are unchanged.
 New in v0.6.3: fixes the co-op crash when a Bloater bursts (Enemies folder). Every player needs the update.
 New in v0.6.2: Weapon Looks loads again. The game refused a script line that was too long.
 New in v0.6.1: every bandage, the anti-rad pills and the anti bleed gel stack to 4 (Loot folder).
@@ -40,6 +50,7 @@ six new human squads, those squads show up about twice as often, and blueprints 
 
 Tune: change the numbers at the top of `tools/build.py`, run it, then run `tools/test_scripts.js`.
 The Tiers folder has its own pair: `tools/build_tiers.py` and `tools/test_tiers.js`.
+The Bosses folder too: `tools/build_bosses.py` and `tools/test_bosses.js`. Its pictures are drawn by `tools/bosses/art.py`.
 Weapon Looks has its own too: `tools/build_looks.py <reference folder>` and `node tools/test_looks.js <reference folder>`. The pictures are
 drawn as text in `tools/looks/`, the names are in `tools/weapon_names.json` and `tools/build_looks.py`. The reference folder holds the
 game's own data and pictures, which are not in this repository.

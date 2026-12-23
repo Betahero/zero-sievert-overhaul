@@ -1,0 +1,218 @@
+{
+  "version": 0,
+  "usage": "chests",
+  "data": {
+    "zso_drop_brute": {
+      "always_seen": false,
+      "chance_uncommon": 60,
+      "chance_rare": 0,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_min": 8,
+      "item_max": 12,
+      "items": [
+        {
+          "item": "raw_meat"
+        },
+        {
+          "item": "ghoul_tentacles"
+        },
+        {
+          "item": "devourer_tooth",
+          "rarity": "uncommon"
+        }
+      ],
+      "max_durability": false,
+      "name": "Brute",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_big_dead"
+    },
+    "zso_drop_behemoth": {
+      "always_seen": false,
+      "chance_uncommon": 70,
+      "chance_rare": 22,
+      "chance_epic": 6,
+      "chance_legendary": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_min": 14,
+      "item_max": 20,
+      "items": [
+        {
+          "item": "devourer_meat"
+        },
+        {
+          "item": "raw_meat"
+        },
+        {
+          "item": "devourer_tooth",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "injector4",
+          "rarity": "rare"
+        },
+        {
+          "item": "injector7",
+          "rarity": "epic"
+        }
+      ],
+      "max_durability": false,
+      "name": "Behemoth",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_big_dead"
+    },
+    "zso_drop_broodmother": {
+      "always_seen": false,
+      "chance_uncommon": 0,
+      "chance_rare": 20,
+      "chance_epic": 6,
+      "chance_legendary": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_min": 14,
+      "item_max": 20,
+      "items": [
+        {
+          "item": "spider_web"
+        },
+        {
+          "item": "spider_eye"
+        },
+        {
+          "item": "injector1",
+          "rarity": "rare"
+        },
+        {
+          "item": "injector7",
+          "rarity": "epic"
+        }
+      ],
+      "max_durability": false,
+      "name": "Broodmother",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_enemy_spider_dead"
+    },
+    "zso_drop_juggernaut": {
+      "always_seen": false,
+      "chance_uncommon": 50,
+      "chance_rare": 18,
+      "chance_epic": 5,
+      "chance_legendary": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_min": 8,
+      "item_max": 13,
+      "items": [
+        {
+          "item": "bandage_military"
+        },
+        {
+          "item": "ammo_762x54R_snb",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "medikit_1",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "repair_armor_1_high",
+          "rarity": "rare"
+        },
+        {
+          "item": "repair_weapon2_high",
+          "rarity": "rare"
+        },
+        {
+          "item": "injector4",
+          "rarity": "epic"
+        }
+      ],
+      "max_durability": false,
+      "name": "Juggernaut",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_bandit_scrap_2_dead"
+    },
+    "zso_drop_warden": {
+      "always_seen": false,
+      "chance_uncommon": 50,
+      "chance_rare": 22,
+      "chance_epic": 15,
+      "chance_legendary": 5,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": true,
+      "item_min": 16,
+      "item_max": 24,
+      "items": [
+        {
+          "item": "bandage_military"
+        },
+        {
+          "item": "medikit_1",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "ammo_762x54R_snb",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "mre",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "repair_armor_1_high",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "med_wound_1",
+          "rarity": "rare"
+        },
+        {
+          "item": "repair_armor_2_high",
+          "rarity": "rare"
+        },
+        {
+          "item": "repair_weapon3_high",
+          "rarity": "rare"
+        },
+        {
+          "item": "repair_weapon3_low",
+          "rarity": "epic"
+        },
+        {
+          "item": "injector7",
+          "rarity": "epic"
+        },
+        {
+          "item": "repair_armor_2_low",
+          "rarity": "legendary"
+        },
+        {
+          "item": "injector4",
+          "rarity": "legendary"
+        }
+      ],
+      "max_durability": false,
+      "name": "The Warden",
+      "sound_type": "body",
+      "special_items": [],
+      "sprite": "s_hunter_heavy_dead"
+    }
+  }
+}
