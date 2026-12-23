@@ -13,6 +13,8 @@ zso_pack_rates = [6,2.6,1,0.3,0.1]
 zso_gun_part_chance = 5
 -- Chance in percent that a boss drops its legendary weapon, and again for a legendary backpack: multiply by this.
 zso_legend_luck = 1
+-- Rows of pockets in T1 to T6 backpacks. A row is 8 slots, and 11 rows is the most the game can show.
+zso_pocket_rows = [1,2,3,4,5,6]
 -- Bonus of T1 to T6. 0.1 is 10%.
 zso_bonus = [0.1,0.2,0.3,0.4,0.5,0.6]
 -- The highest armor class a tier can reach.
@@ -615,6 +617,7 @@ _make_parts(3)
 _make_parts(4)
 _make_parts(5)
 
+zso_pack_ids = []
 let _make_packs = func(_tier) {
     let _bonus = zso_bonus[_tier - 1]
     let _n = 0
@@ -635,6 +638,10 @@ let _make_packs = func(_tier) {
         if ( _name != "" and ItemExists(_id) == false ) {
             -- This copies any kind of item, not only weapons.
             WeaponCopy(_id,_r[0])
+            -- Scrapping would destroy what is in the pockets.
+            ItemSetScrap(_id,"none")
+            ItemActionAdd("Open pockets",_id)
+            ArrayPush(zso_pack_ids,_id)
             ItemSetName(_id,_name)
             ItemSetDescription(_id,String(Round(_bonus * 100)) + "% better than a normal " + ItemGetName(_r[0]) + ".")
             ItemSetSpriteInventory(_id,_r[4])
@@ -653,6 +660,8 @@ _make_packs(3)
 _make_packs(4)
 _make_packs(5)
 _make_packs(6)
+HookScope("loot_weight",zso_pack_ids)
+HookScope("inventory_item_hover",zso_pack_ids)
 
 let _make_guns = func() {
     let _g = 0
@@ -804,7 +813,10 @@ zso_finish = func() {
         _n += 1
     }
 }
-EventAssignFunction("enter_hub",func() { zso_finish() })
+EventAssignFunction("enter_hub",func() {
+    zso_finish()
+    TimerCreate(2,func(_t) { zso_give_back([]) })
+})
 EventAssignFunction("enter_raid",func() { zso_finish() })
 EventAssignFunction("player_spawn",func() { zso_finish() })
 
@@ -1031,6 +1043,316 @@ FilterAssignFunction("item_tooltip_lines",func(_lines,_loot) {
             LootSetData(_loot,"zso_star",undefined)
         }
     }
+    let _rows = zso_rows_of(_loot.item)
+    if ( _rows > 0 ) {
+        let _items = LootGetData(_loot,"zso_pockets",[])
+        ArrayPush(_lines,"POCKETS: " + String(_rows * 8) + " extra slots, " + String(ArrayLength(_items)) + " items inside")
+        ArrayPush(_lines,"Wear it, then right-click it to open them")
+    }
     return _lines
+})
+
+-- ---------- pockets ----------
+-- The game's bag is always 8 x 11 slots. Tiered backpacks get their extra slots on a container screen of their own.
+-- What is in the pockets is kept on the backpack itself, so it goes wherever the backpack goes.
+zso_pockets_open = 0
+zso_open_id = -1
+
+zso_rows_of = func(_id) {
+    let _n = 1
+    while ( _n < 7 ) {
+        if ( StringPos("zso_t" + String(_n) + "_",_id) == 1 ) {
+            if ( ItemGetCategory(_id) == "backpack" ) {
+                return zso_pocket_rows[_n - 1]
+            }
+            return 0
+        }
+        _n += 1
+    }
+    return 0
+}
+
+-- Width and height in slots, the way the item lies.
+zso_size = func(_e) {
+    let _s = ItemGetSize(_e.item)
+    if ( _e.rotation == 90 ) {
+        return [_s[1],_s[0]]
+    }
+    return [_s[0],_s[1]]
+}
+
+zso_mark = func(_used,_x,_y,_w,_h) {
+    let _b = 0
+    while ( _b < _h ) {
+        let _a = 0
+        while ( _a < _w ) {
+            _used[(_y + _b) * 8 + _x + _a] = 1
+            _a += 1
+        }
+        _b += 1
+    }
+}
+
+zso_is_free = func(_used,_x,_y,_w,_h) {
+    let _b = 0
+    while ( _b < _h ) {
+        let _a = 0
+        while ( _a < _w ) {
+            if ( _used[(_y + _b) * 8 + _x + _a] == 1 ) {
+                return false
+            }
+            _a += 1
+        }
+        _b += 1
+    }
+    return true
+}
+
+-- Moves an item to the first free place in the pockets. Returns false when there is none.
+zso_place = func(_e,_used,_rows,_w,_h,_turn) {
+    let _y = 0
+    while ( _y + _h <= _rows ) {
+        let _x = 0
+        while ( _x + _w <= 8 ) {
+            if ( zso_is_free(_used,_x,_y,_w,_h) ) {
+                zso_mark(_used,_x,_y,_w,_h)
+                _e.x = _x * 16
+                _e.y = _y * 16
+                _e.rotation = _turn
+                return true
+            }
+            _x += 1
+        }
+        _y += 1
+    }
+    return false
+}
+
+-- Finds the backpack whose pockets were open, also when it was taken off meanwhile.
+zso_opened_pack = func() {
+    let _all = InventoryGetItems()
+    let _worn = EquipmentGet("backpack")
+    if ( _worn != undefined ) {
+        ArrayPush(_all,_worn)
+    }
+    let _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        if ( LootGetData(_all[_n],"zso_pack_id",0) == zso_open_id ) {
+            return _all[_n]
+        }
+        _n += 1
+    }
+    return undefined
+}
+
+-- The game's container screen always has 11 rows. What lies below the pockets' own rows moves up, or back to the bag.
+zso_pockets_closed = func(_ok) {
+    zso_pockets_open = 0
+    let _pack = zso_opened_pack()
+    if ( _pack == undefined ) {
+        return
+    }
+    let _rows = zso_rows_of(_pack.item)
+    let _items = LootGetData(_pack,"zso_pockets",[])
+    let _keep = []
+    let _over = []
+    let _used = []
+    let _n = 0
+    while ( _n < 88 ) {
+        ArrayPush(_used,0)
+        _n += 1
+    }
+    _n = 0
+    while ( _n < ArrayLength(_items) ) {
+        let _e = _items[_n]
+        let _s = zso_size(_e)
+        if ( ItemGetCategory(_e.item) == "backpack" or _e.y / 16 + _s[1] > _rows ) {
+            ArrayPush(_over,_e)
+        } else {
+            zso_mark(_used,Floor(_e.x / 16),Floor(_e.y / 16),_s[0],_s[1])
+            ArrayPush(_keep,_e)
+        }
+        _n += 1
+    }
+    if ( ArrayLength(_over) == 0 ) {
+        return
+    }
+    let _out = 0
+    let _stuck = 0
+    _n = 0
+    while ( _n < ArrayLength(_over) ) {
+        let _e = _over[_n]
+        let _s = ItemGetSize(_e.item)
+        let _fits = false
+        if ( ItemGetCategory(_e.item) != "backpack" ) {
+            _fits = zso_place(_e,_used,_rows,_s[0],_s[1],0)
+            if ( _fits == false ) {
+                _fits = zso_place(_e,_used,_rows,_s[1],_s[0],90)
+            }
+        }
+        if ( _fits ) {
+            ArrayPush(_keep,_e)
+        } else {
+            if ( InventoryAdd(_e) ) {
+                _out += 1
+            } else {
+                -- No room anywhere. It stays in the pockets, because nothing may get lost.
+                ArrayPush(_keep,_e)
+                _stuck += 1
+            }
+        }
+        _n += 1
+    }
+    LootSetData(_pack,"zso_pockets",_keep)
+    if ( _stuck > 0 ) {
+        CoopNotice("Pockets and bag are full. Make some room.",3)
+    } else {
+        if ( _out > 0 ) {
+            CoopNotice("Didn't fit in the pockets, moved to your bag: " + String(_out),3)
+        }
+    }
+}
+
+EventAssignFunction("item_action",func(_loot,_action) {
+    if ( _action != "Open pockets" ) {
+        return
+    }
+    let _worn = EquipmentGet("backpack")
+    if ( _worn == undefined ) {
+        CoopNotice("Wear the backpack to open its pockets.",2)
+        return
+    }
+    if ( _worn != _loot ) {
+        CoopNotice("Wear the backpack to open its pockets.",2)
+        return
+    }
+    if ( LootGetData(_loot,"zso_pack_id",0) == 0 ) {
+        LootSetData(_loot,"zso_pack_id",1 + Irandom(2000000000))
+    }
+    zso_open_id = LootGetData(_loot,"zso_pack_id",0)
+    let _rows = zso_rows_of(_loot.item)
+    if ( ContainerOpen(_loot,"zso_pockets","Backpack pockets",zso_pockets_closed) ) {
+        zso_pockets_open = _rows
+    }
+})
+
+-- A backpack weighs what it holds. While its pockets are open, the old list is out of date, so it isn't counted.
+FilterAssignFunction("loot_weight",func(_weight,_loot) {
+    if ( StructExists(_loot,"mod_data") == false ) {
+        return undefined
+    }
+    let _data = _loot.mod_data
+    if ( IsStruct(_data) == false ) {
+        return undefined
+    }
+    if ( StructExists(_data,"zso_pockets") == false or StructExists(_data,"__mods5_win") ) {
+        return undefined
+    }
+    let _items = _data.zso_pockets
+    let _n = 0
+    while ( _n < ArrayLength(_items) ) {
+        if ( ItemExists(_items[_n].item) ) {
+            _weight += ItemGetWeight(_items[_n].item) * _items[_n].quantity
+        }
+        _n += 1
+    }
+    return _weight
+})
+
+-- A trader keeps nothing that is on a sold item. So remember full backpacks while the inventory is open.
+zso_full_packs = []
+EventAssignFunction("inventory_item_hover",func(_loot,_where) {
+    if ( zso_pockets_open > 0 or zso_rows_of(_loot.item) == 0 ) {
+        return
+    }
+    let _items = LootGetData(_loot,"zso_pockets",[])
+    let _id = LootGetData(_loot,"zso_pack_id",0)
+    if ( ArrayLength(_items) == 0 or _id == 0 ) {
+        return
+    }
+    let _n = 0
+    while ( _n < ArrayLength(zso_full_packs) ) {
+        if ( zso_full_packs[_n][0] == _id ) {
+            return
+        }
+        _n += 1
+    }
+    ArrayPush(zso_full_packs,[_id,_items])
+})
+
+-- Puts items in the bag. What doesn't fit is kept in the save and tried again in the hideout and after a trade.
+zso_give_back = func(_more) {
+    let _all = FileDataRead("zso_owed",[])
+    let _had = ArrayLength(_all)
+    if ( _had == 0 and ArrayLength(_more) == 0 ) {
+        return
+    }
+    let _left = []
+    let _n = 0
+    while ( _n < _had ) {
+        if ( InventoryAdd(_all[_n]) == false ) {
+            ArrayPush(_left,_all[_n])
+        }
+        _n += 1
+    }
+    _n = 0
+    while ( _n < ArrayLength(_more) ) {
+        if ( InventoryAdd(_more[_n]) == false ) {
+            ArrayPush(_left,_more[_n])
+        }
+        _n += 1
+    }
+    FileDataWrite("zso_owed",_left)
+    if ( ArrayLength(_left) > 0 ) {
+        CoopNotice("No room for " + String(ArrayLength(_left)) + " items from a sold backpack. Make room and visit the hideout.",4)
+    }
+}
+
+EventAssignFunction("trade_completed",func() {
+    let _mine = InventoryGetItems()
+    let _worn = EquipmentGet("backpack")
+    if ( _worn != undefined ) {
+        ArrayPush(_mine,_worn)
+    }
+    let _back = []
+    let _kept = []
+    let _n = 0
+    while ( _n < ArrayLength(zso_full_packs) ) {
+        let _here = false
+        let _m = 0
+        while ( _m < ArrayLength(_mine) ) {
+            if ( LootGetData(_mine[_m],"zso_pack_id",0) == zso_full_packs[_n][0] ) {
+                _here = true
+            }
+            _m += 1
+        }
+        if ( _here ) {
+            ArrayPush(_kept,zso_full_packs[_n])
+        } else {
+            _m = 0
+            while ( _m < ArrayLength(zso_full_packs[_n][1]) ) {
+                ArrayPush(_back,zso_full_packs[_n][1][_m])
+                _m += 1
+            }
+        }
+        _n += 1
+    }
+    zso_full_packs = _kept
+    zso_give_back(_back)
+})
+
+-- Shades the rows the pockets don't have. The grid starts at 1208, 224 and a slot is 64 wide.
+EventAssignFunction("draw_gui",func() {
+    if ( InventoryIsOpen() == false ) {
+        if ( ArrayLength(zso_full_packs) > 0 ) {
+            zso_full_packs = []
+        }
+        return
+    }
+    if ( zso_pockets_open > 0 and zso_pockets_open < 11 ) {
+        let _top = 224 + 64 * zso_pockets_open
+        DrawRectangle(1208,_top,1720,928,"#0C0A0A",0.8)
+        DrawText(1464,_top + 34,String(zso_pockets_open * 8) + " slots in this backpack","#B8AFA8",1,1,fa_center,fa_middle)
+    }
 })
 ShowDebugMessage("[ZS Overhaul] tiers loaded")

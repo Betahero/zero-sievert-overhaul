@@ -8,7 +8,7 @@ const need=i=>{assert(I[i],'missing item '+i);return I[i]},num=v=>assert(typeof 
 // a tier of the game's one second limit: every call that copies or changes an item costs a little
 let clock=0,slowest=0,rnd=Math.random,rolls=null,worn,ready=false;const ev={},fl={},sprites={},drops={},spr=new Set(Object.values(I).flatMap(v=>[v.basic.sprite_inv,v.basic.sprite_ingame]))
 const setw=k=>(i,v)=>{num(v);need(i).weapon[k]=v},getw=k=>i=>need(i).weapon[k],setb=k=>(i,v)=>{num(v);need(i).backpack[k]=v},setm=k=>(i,v)=>{need(i).basic[k]=v}
-const md=l=>l.mod_data=l.mod_data||{}
+const copy=v=>JSON.parse(JSON.stringify(v)),md=l=>l.mod_data=l.mod_data||{}
 const STATS={weapon:['damage','accuracy','recoil','ergonomics','reload_time'],armor:['class','fragility','melee','radiation','anomaly']}
 const g={ModApiGetVersion:()=>5,ShowMessage:s=>assert.fail(s),ShowDebugMessage:()=>{},String:v=>Number.isFinite(v)&&!Number.isInteger(v)?v.toFixed(2):String(v),Round:Math.round,Ceil:Math.ceil,ArrayLength:a=>a.length,ArrayPush:(a,v)=>{a.push(v)},
  ItemExists:i=>i in I,ItemGetName:i=>need(i).basic.name,ItemGetCategory:i=>need(i).basic.category,ItemGetPriceValue:i=>need(i).basic.value,
@@ -27,9 +27,17 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>assert.fail(s),ShowDebugMessage:(
  SpriteCreateFromPixels:(k,w,h,f)=>{assert.strictEqual(f[0].length,w*h);sprites[k]=[w,h,f[0]]},
  EventAssignFunction:(e,f)=>{assert(!ev[e]);ev[e]=f},FilterAssignFunction:(e,f)=>{fl[e]=f},
  Random:n=>rnd()*n,Irandom:n=>Math.floor(rnd()*(n+1)),StringPos:(a,b)=>{assert(typeof b==='string');return b.indexOf(a)+1},IsString:s=>typeof s==='string',StructExists:(o,k)=>k in o,StructGet:(o,k)=>o[k],StructSet:(o,k,v)=>{o[k]=v},StructGetNames:o=>Object.keys(o),
- LootSetData:(l,k,v)=>{if(v===undefined)delete md(l)[k];else md(l)[k]=v},LootGetData:(l,k,d)=>l.mod_data&&k in l.mod_data?l.mod_data[k]:d,
+ LootSetData:(l,k,v)=>{if(v===undefined)delete md(l)[k];else md(l)[k]=copy(v)},LootGetData:(l,k,d)=>l.mod_data&&k in l.mod_data?copy(l.mod_data[k]):d,
  LootSetStat:(l,s,m,a)=>{num(m);num(a);assert(STATS[need(l.item).basic.category].includes(s));(l.stats=l.stats||{})[s]=[m,a]},
- LootSetBadge:(l,c,k,col,sc)=>{assert(['tl','tr','bl','br'].includes(c));if(k===undefined){delete l.badge;return}assert(sprites[k],k);assert(/^#[0-9A-F]{6}$/.test(col));l.badge=k},LootSetColour:(l,c)=>{l.colour=c},EquipmentGet:s=>{assert.strictEqual(s,'armor');return worn}}
+ LootSetBadge:(l,c,k,col,sc)=>{assert(['tl','tr','bl','br'].includes(c));if(k===undefined){delete l.badge;return}assert(sprites[k],k);assert(/^#[0-9A-F]{6}$/.test(col));l.badge=k},LootSetColour:(l,c)=>{l.colour=c},EquipmentGet:s=>s==='armor'?worn:pack,ItemGetWeight:i=>need(i).basic.weight,ItemSetScrap:(i,s)=>{need(i).basic.scrap=s},ItemActionAdd:(a,i)=>{need(i);actions.push(i)},HookScope:(h,ids)=>{scope[h]=ids},IsStruct:o=>!!o&&typeof o==='object'&&!Array.isArray(o),Floor:Math.floor,
+ ItemGetSize:i=>size(i),TimerCreate:(t,f)=>{later.push(f);return 1},CoopNotice:s=>{notes.push(s)},FileDataRead:(k,d)=>k in save?save[k]:d,FileDataWrite:(k,v)=>{save[k]=structuredClone(v)},InventoryIsOpen:()=>screen,DrawRectangle:(...a)=>{drawn=a},DrawText:()=>{},fa_center:1,fa_middle:1,
+ // like the game: a copy goes to the first free place of an 8 x 11 grid, or nothing happens
+ InventoryGetItems:()=>[...bag],InventoryAdd:l=>{const p=fit(bag,l.item);if(!p)return false;bag.push({...structuredClone(l),...p});return true},
+ ContainerOpen:(l,key,name,done)=>{win={l,key,done,items:structuredClone(l.mod_data&&l.mod_data[key]||[])};l.mod_data.__mods5_win='t';screen=true;return true}}
+const size=i=>/akm|svd|pkm/.test(i)?[5,2]:/backpack/.test(i)?[3,4]:/armor/.test(i)?[2,3]:[1,1],scope={},actions=[],later=[],notes=[],save={};let pack,bag=[],screen=false,win,drawn
+const cells=l=>{const[w,h]=l.rotation===90?size(l.item).reverse():size(l.item),o=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)o.push((l.y/16+y)*8+l.x/16+x);return o}
+const fit=(arr,i)=>{const used=new Set(arr.flatMap(cells));for(const rotation of[0,90]){const[w,h]=rotation?size(i).reverse():size(i);for(let y=0;y+h<=11;y++)for(let x=0;x+w<=8;x++){const p={x:x*16,y:y*16,rotation};if(cells({item:i,...p}).every(c=>!used.has(c)))return p}}}
+const shut=items=>{const{l,key,done}=win;delete l.mod_data.__mods5_win;l.mod_data[key]=structuredClone(items);screen=false;done(true)}
 for(const[f,k]of[['Damage','damage'],['Recoil','recoil'],['Precision','precisione'],['Ergonomics','ergo'],['ReloadTime','reload_time'],['RateOfFire','rate_of_fire']]){g['WeaponGet'+f]=getw(k);g['WeaponSet'+f]=setw(k)}
 for(const k in g)if(typeof g[k]==='function'){const f=g[k];g[k]=(...a)=>{clock+=.005;return f(...a)}}
 g.__now=()=>clock;g.__tick=t=>{slowest=Math.max(slowest,clock-t);assert(clock-t<1000,'loop ran longer than a second');return true}
@@ -80,6 +88,30 @@ for(const i of Object.keys(base))if(i!=='bandage')ev.loot_generated({},'bandit',
 // legendaries keep their name, glow, and show it in the tooltip; the asterisk goes with the last good part
 for(const c in drops)for(const[i]of drops[c]){l=mk(i);ev.loot_generated({},c,[l]);assert.strictEqual(l.item,i);assert.strictEqual(l.badge,'zso_badge_6');if(l.mods)assert(l.colour&&fl.item_tooltip_lines([],l)[0].startsWith('LEGENDARY'))}
 rnd=(q=>()=>q.length>1?q.shift():q[0])([.99,0,0,0]);l=mk('akm');ev.loot_generated({},'bandit',[l]);assert.strictEqual(l.badge,'zso_badge_star');assert.strictEqual(fl.item_tooltip_lines([],l).length,1);assert(fl.item_tooltip_lines([],l)[0].startsWith('* T1 '));for(const k in l.mods)l.mods[k]='no_item';assert.strictEqual(fl.item_tooltip_lines([],l).length,0);assert.strictEqual(l.badge,undefined)
+// ---- pockets ----
+const P=(item,x,y,rotation=0,quantity=1)=>({item,quantity,durability:100,x:x*16,y:y*16,rotation}),count=(...a)=>a.flat().reduce((n,l)=>n+l.quantity,0)
+const sound=(items,rows)=>{const c=items.flatMap(cells);assert.strictEqual(new Set(c).size,c.length,'overlap');assert(c.every(x=>x>=0&&x<rows*8),'outside the pockets')}
+const packs=Object.keys(I).filter(i=>/^zso_t\d_backpack/.test(i));assert.strictEqual(packs.length,136);assert.deepStrictEqual([...actions].sort(),packs.sort());assert(packs.every(i=>I[i].basic.scrap==='none'&&scope.loot_weight.includes(i)))
+const act=l=>ev.item_action(l,'Open pockets'),kg=l=>{const w=fl.loot_weight(I[l.item].basic.weight,l);return w===undefined?I[l.item].basic.weight:w}
+for(let t=1;t<7;t++){pack={item:`zso_t${t}_backpack1`,quantity:1};win=0;act(pack);assert(win);ev.draw_gui();assert.strictEqual(drawn[1],224+64*t);shut([])}
+// only the worn one opens, and other entries in the menu are left alone
+win=0;act({item:'zso_t1_backpack1',quantity:1});assert(!win);ev.item_action(pack,'ui.ux_drop');assert(!win);{const w=pack;pack=undefined;act(w);assert(!win)}
+// what fits stays put, what lies below the rows moves up, and the rest goes to the bag
+pack={item:'zso_t2_backpack1',quantity:1};bag=[];act(pack);shut([P('bandage',0,0),P('akm',0,5),P('svd',2,9),P('bandage',7,10,0,3)])
+let held=pack.mod_data.zso_pockets;sound(held,2);assert.deepStrictEqual(held.map(l=>l.item),['bandage','akm','bandage']);assert.deepStrictEqual(bag.map(l=>l.item),['svd']);assert.strictEqual(count(held,bag),6)
+assert(Math.abs(kg(pack)-(I[pack.item].basic.weight+4*I.bandage.basic.weight+I.akm.basic.weight))<1e-9);act(pack);assert.strictEqual(kg(pack),I[pack.item].basic.weight);shut(held)
+// a backpack can't go in a pocket; with a full bag nothing is lost
+act(pack);shut([P('backpack1',0,0)]);assert.strictEqual(pack.mod_data.zso_pockets.length,0);bag=[...Array(88).keys()].map(n=>P('bandage',n%8,n>>3));act(pack);shut([P('akm',0,0),P('svd',0,4)]);assert.strictEqual(pack.mod_data.zso_pockets.length,2);assert(/Make some room/.test(notes.at(-1)))
+// taken off or swapped while the pockets are open: the items stay with their own backpack
+{const a={item:'zso_t4_backpack2',quantity:1},b={item:'zso_t3_backpack1',quantity:1};pack=a;bag=[];act(a);bag=[a];pack=b;a.x=a.y=a.rotation=0;shut([P('akm',0,0)]);assert.strictEqual(a.mod_data.zso_pockets.length,1);assert(!b.mod_data);assert(fl.item_tooltip_lines([],a)[0].startsWith('POCKETS: 32 extra slots, 1 items'))
+ // sold: the items come back once, also with a full bag; kept: nothing is doubled
+ screen=true;ev.inventory_item_hover(a,'player inventory');ev.trade_completed();assert.strictEqual(count(bag),1);bag=[];ev.trade_completed();assert.deepStrictEqual(bag.map(l=>l.item),['akm']);ev.trade_completed();assert.strictEqual(bag.length,1)
+ ev.inventory_item_hover(a,'player inventory');bag=[...Array(88).keys()].map(n=>P('bandage',n%8,n>>3));ev.trade_completed();assert.strictEqual(save.zso_owed.length,1);bag=[];ev.enter_hub();later.pop()();assert.deepStrictEqual(bag.map(l=>l.item),['akm']);assert.strictEqual(save.zso_owed.length,0);ev.enter_hub();later.pop()();assert.strictEqual(bag.length,1)
+ // put in the stash: closing the inventory forgets it, so a later trade gives nothing
+ ev.inventory_item_hover(a,'stash');screen=false;ev.draw_gui();screen=true;ev.trade_completed();assert.strictEqual(bag.length,1);screen=false}
+// random pockets: every item is in the pockets or in the bag, never both, never gone
+for(let k=0;k<400;k++){const t=1+k%6;pack={item:`zso_t${t}_backpack1`,quantity:1};bag=[];const items=[];for(let n=0;n<40;n++){const i=['akm','armor_arman','bandage','backpack2'][Math.floor(Math.random()*4)],p=fit(items,i);if(p)items.push({item:i,quantity:1,...p})}
+ act(pack);shut(items);const now=pack.mod_data.zso_pockets,all=[...now,...bag].map(l=>l.item).sort();assert.deepStrictEqual(all,items.map(l=>l.item).sort());if(!/full/.test(notes.at(-1)))sound(now,t);notes.push('')}
 console.log('new items:',made.length,'| containers whose items are visible at once:',Object.keys(C).filter(c=>C[c].always_seen).join(', ')||'none')
 for(const k of['zso_badge_5','zso_badge_star']){const[w,,p]=sprites[k];for(let y=0;y<7;y++)console.log(p.slice(y*w,y*w+w).map(v=>v===4294967295?'#':v?'.':' ').join(''))}
 console.log('ALL TIER TESTS PASSED')

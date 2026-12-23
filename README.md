@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.7.2, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.8.0, for ZERO Sievert 1.5.1)
 
 Install: copy the eight folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -17,8 +17,13 @@ Each of the nine bosses has a 1% chance to drop a named legendary (T6, 60% bette
 Upgraded gear is only found: no recipes, not sold by traders. Rate of fire never changes, a mod can't set it for one single gun.
 Traders pay the normal price for tiered guns and armor. Lasers and torches have no tiers. Collection quests want normal items.
 To change the drop rates, edit the numbers at the top of `Mods/ZS Overhaul - Tiers/init.script`.
-Before switching the Tiers folder off, know that the game removes tiered backpacks, upgraded attachments and legendaries from the
-save for good. Tiered guns and armor only turn back to normal.
+With the Tiers folder off, tiered guns and armor turn normal. The game sets tiered backpacks (with what is in them), upgraded
+attachments and legendaries aside in the save, and puts them in your stash in your own hideout when the folder is on again.
+
+Pockets: T1 to T6 backpacks have 8, 16, 24, 32, 40 or 48 extra slots. The game's own bag can't grow, so they are on a screen of their own:
+wear the backpack, right-click it and pick Open pockets. What is in the pockets has its normal weight and stays with that backpack when
+you take it off, drop it or lose it. If you sell the backpack, the items come back to your bag. Backpacks don't go into pockets.
+The number of rows is at the top of the Tiers `init.script`.
 
 Weapon Looks (the Weapon Looks folder): new pictures and real names for all 72 guns and 291 attachments. It only changes looks and names,
 so it can be switched on or off at any time. Quest texts and other written text still use the game's own gun names.
@@ -32,6 +37,7 @@ Bosses (the Bosses folder): five big enemies with their own pictures (see `new-b
 How often they come is at the top of `Mods/ZS Overhaul - Bosses/init.script` (mutants) and in `tools/build_bosses.py` (armored men).
 In co-op a dead one shows one of the game's own bodies, because the game can't send a mod's picture safely.
 
+New in v0.8.0: tiered backpacks have pockets with extra slots (Tiers folder).
 New in v0.7.2: in co-op, the joining player sees the new squads, the new mutants and their bodies correctly (Enemies folder).
 New in v0.7.1: a Bloater's burst stays at its body instead of sliding to the right (Enemies folder).
 New in v0.7.0: the Bosses folder. The other folders are unchanged.
