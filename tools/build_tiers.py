@@ -4,7 +4,7 @@ Drop rates can also be changed at the top of the finished init.script."""
 import json, math, os, re, struct, sys, zlib
 GD = sys.argv[1]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods', 'ZS Overhaul - Tiers')
-VER = 'v0.8.0'
+VER = 'v0.10.0'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -20,6 +20,7 @@ GUN_PARTS = 5                                 # % of found guns with one upgrade
 LEGEND = 1                                    # % per boss for its legendary weapon, and again for a legendary backpack
 MAX_CLASS = 8                                 # highest armor class a tier can reach (the best normal armor is 6)
 PRICE = [1.5, 2, 3, 4.5, 6, 10]               # price of upgraded attachments and backpacks, times normal
+VAULT = [24, 16, 9, 4, 1.5]                      # the same for everything in the Object 12 vault's own containers (Bunker folder)
 NO_TIER_PACKS = ['backpack_santa']            # its huge joke stats would break with a bonus on top
 # boss containers: legendary weapons {base: (name, text)}, legendary backpacks {base: name}
 LEGENDS = {
@@ -105,6 +106,8 @@ if ( ModApiGetVersion() < 5 ) {
 -- Chance in percent for T1, T2, T3, T4, T5. The rest stays normal.
 zso_gear_rates = @GEAR@
 zso_pack_rates = @PACKS@
+-- The same for containers in the vault of Object 12.
+zso_vault_rates = @VAULT@
 -- Chance in percent that a found gun has one upgraded part (T1 to T3).
 zso_gun_part_chance = @GUN_PARTS@
 -- Chance in percent that a boss drops its legendary weapon, and again for a legendary backpack: multiply by this.
@@ -489,6 +492,12 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
     if ( StringPos("quest",_chest_id) > 0 or StringPos("prologue",_chest_id) > 0 ) {
         return
     }
+    let _gear = zso_gear_rates
+    let _packs = zso_pack_rates
+    if ( StringPos("zso_vault",_chest_id) == 1 ) {
+        _gear = zso_vault_rates
+        _packs = zso_vault_rates
+    }
     let _n = 0
     while ( _n < ArrayLength(_loot) ) {
         let _e = _loot[_n]
@@ -506,7 +515,7 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
                 }
             } else {
                 if ( _kind == "weapon" ) {
-                    _tier = zso_roll(zso_gear_rates)
+                    _tier = zso_roll(_gear)
                     if ( _tier > 0 ) {
                         zso_upgrade_gun(_e,_tier)
                     }
@@ -518,16 +527,16 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
                     }
                 }
                 if ( _kind == "armor" ) {
-                    _tier = zso_roll(zso_gear_rates)
+                    _tier = zso_roll(_gear)
                     if ( _tier > 0 ) {
                         zso_upgrade_armor(_e,_tier)
                     }
                 }
                 if ( _kind == "backpack" or _kind == "w_mod" ) {
                     if ( _kind == "backpack" ) {
-                        _tier = zso_roll(zso_pack_rates)
+                        _tier = zso_roll(_packs)
                     } else {
-                        _tier = zso_roll(zso_gear_rates)
+                        _tier = zso_roll(_gear)
                     }
                     let _id = "zso_t" + String(_tier) + "_" + _e.item
                     -- The item a quest asks for is always put in first and visible.
@@ -931,7 +940,7 @@ def badge(text):
     lit = {(x,y) for y in range(7) for x in range(w) if g[y][x] == 2}
     return [[2 if (x,y) in lit else 1 if any((x+a,y+b) in lit for a in (-1,0,1) for b in (-1,0,1)) else 0 for x in range(w)] for y in range(7)], w
 badge_rows = '\n'.join('_draw_badge("zso_badge_%s",%s,%d)' % (('star' if t == '*' else t[1],) + (lambda b: (lua(b[0]), b[1]))(badge(t))) for t in ('T1','T2','T3','T4','T5','T6','*'))
-for k,v in {'GEAR':lua(GEAR),'PACKS':lua(PACKS),'POCKETS':lua(POCKETS),'GUN_PARTS':lua(GUN_PARTS),'BONUS':lua(BONUS),'MAX_CLASS':lua(MAX_CLASS),'PRICE':lua(PRICE),'BADGES':lua(BADGES),
+for k,v in {'GEAR':lua(GEAR),'PACKS':lua(PACKS),'VAULT':lua(VAULT),'POCKETS':lua(POCKETS),'GUN_PARTS':lua(GUN_PARTS),'BONUS':lua(BONUS),'MAX_CLASS':lua(MAX_CLASS),'PRICE':lua(PRICE),'BADGES':lua(BADGES),
             'PARTS':table(rows),'PACKROWS':table(pack_rows),'ARMORS':table(armor_rows),'GUNS':table(gun_rows),'PACKNAMES':table(legend_packs.items()),
             'COMPAT':table(compat),'DROPS':table(drops),'BADGEROWS':badge_rows,'TINT':TINT}.items():
     script = script.replace('@%s@' % k, v)
@@ -946,7 +955,7 @@ names = [n for n,_ in legend_guns.values()] + list(legend_packs.values())
 if len(set(names)) != len(names): err.append('a legendary name is used twice')
 if '@' in script: err.append('a placeholder was not filled')
 if any(not 0 < r <= 11 for r in POCKETS): err.append('pockets need 1 to 11 rows')
-if sum(GEAR) >= 100 or sum(PACKS) >= 100: err.append('rates add up to 100 or more')
+if max(map(sum, (GEAR, PACKS, VAULT))) >= 100: err.append('rates add up to 100 or more')
 if err: sys.exit('\n'.join(err))
 
 def png(rgb):

@@ -81,6 +81,7 @@ for(const i in base)for(let t=1;t<=6;t++){const c=base[i].basic.category;if(c===
   worn=l;for(const[cause,v]of[['mutant_melee',a.pierce],['anomaly',a.anomaly/100]]){const d=fl.player_damage(10*(1-v),{},-4,cause),now=d===undefined?10*(1-v):d;assert(now<=10*(1-v)+1e-9&&now>=0,i+cause);assert(Math.abs(now-10*(1-Math.max(v,Math.min(.95,v*(1+t/10)))))<1e-9)}}}
 assert.strictEqual(fl.player_damage(10,{},-4,'human_gunfire'),undefined);worn=undefined;assert.strictEqual(fl.player_damage(10,{},-4,'anomaly'),undefined);worn={item:'armor_arman'};assert.strictEqual(fl.player_damage(10,{},-4,'anomaly'),undefined)
 // always the best roll: quest containers, visible items, empty slots and items that already have a tier stay as they are
+{const hit=c=>{let n=0;for(let k=0;k<3000;k++){const l=mk('akm');ev.loot_generated({},c,[l]);if(l.mod_data&&l.mod_data.zso_tier)n++}return n/30},v=hit('zso_vault_guns'),b=hit('bandit');assert(v>48&&v<61&&b<9,'vault odds '+v+' '+b)}
 rnd=()=>0;const still=(chest,l)=>{const w=JSON.stringify(l);ev.loot_generated({},chest,[l]);assert.strictEqual(JSON.stringify(l),w,chest)}
 still('quest_box',mk('akm'));still('prologue_equipment',mk('akm'));still('bandit',mk('backpack1',true));still('bandit',{item:'no_item',quantity:0,seen:false});still('bandit',mk('bandage'));{const two=[mk('backpack1',true),mk('backpack1',true)];ev.loot_generated({},'weapon_box_mod',two);assert.deepStrictEqual(two.map(x=>x.item),['backpack1','zso_t1_backpack1'])}
 let l=mk('backpack1');ev.loot_generated({},'bandit',[l]);still('bandit',l)
