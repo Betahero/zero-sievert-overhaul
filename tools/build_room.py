@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'bosses'))
 import art
 OUT = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Test Room')
-VER = 'v0.9.0'
+VER = 'v0.9.1'
 
 # ---------------- the plan, one character per 16 pixel tile ----------------
 # '#' stops people and bullets. The game draws a wall one tile higher than it stands and shows its front on the last

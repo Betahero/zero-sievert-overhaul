@@ -13,6 +13,8 @@ function pc({owner=true,coop=false,area=3,doors=true,full=0,shared={}}={}){
  const T={indoor_floor:{},indoor_wall_below:{},indoor_wall_above:{}},nav=new Set()
  const mk=(obj,x=0,y=0,o={})=>{const m={id:P.id++,obj,object_index:'i_'+obj,x,y,...o};P.live.push(m);return m}
  P.mk=mk;P.T=T;P.nav=nav
+ // an enemy made before the raid runs (stage 21) goes to sleep, and the game doesn't wake it any more after stage 18
+ const born=s=>P.live.find(m=>m.obj==='obj_map_generator').state===21?s:'dummy'
  const tile=(l,x,y)=>{const c=Math.floor(x/16),r=Math.floor(y/16);assert(l in T,l);if(c<0||r<0||c>=MW||r>=IH)return -1;return T[l][c+','+r]??(l==='indoor_floor'&&r>=MH?(r<MH+full?842:32):0)}
  const g={ModApiGetVersion:()=>5,ShowMessage:s=>{throw Error(s)},ShowDebugMessage:s=>P.notes.push(s),Floor:Math.floor,String,ArrayLength:a=>a.length,ArrayContains:(a,v)=>a.includes(v),
   SpriteLoad:(n,f,c,rb,ox,oy)=>{const b=fs.readFileSync(path.join(DIR,f));assert(b.readUInt32BE(16)===24&&b.readUInt32BE(20)===24)},SpriteGet:n=>n,
@@ -21,12 +23,12 @@ function pc({owner=true,coop=false,area=3,doors=true,full=0,shared={}}={}){
   TileSet:(l,x,y,t)=>{assert(tile(l,x,y)!==-1&&t>=0&&t<3072);T[l][Math.floor(x/16)+','+Math.floor(y/16)]=t;return true},
   SolidAdd:(a,b,c,d)=>{assert(c>a&&d>b);P.solids.push([a,b,c,d]);return true},ObjectCreate:()=>{},
   ObjectAddScript:(o,e,f)=>{P.ob[o+e]=f},ObjectSetScript:(o,e,f)=>{P.ob[o+e]=f},ObjectSpawn:(o,x,y)=>{const m=mk(o,x,y);P.ob[o+'create_event'](m.id)},
-  InstanceCreate:(x,y,o)=>{assert(o!==undefined);return mk(String(o).replace(/^i_/,''),x,y,{state:'mutant_patrol'}).id},NpcSpawn:(n,x,y)=>mk('obj_npc_human_parent',x,y,{npc_id:n}).id,
+  InstanceCreate:(x,y,o)=>{assert(o!==undefined);return mk(String(o).replace(/^i_/,''),x,y,{state:born('mutant_patrol')}).id},NpcSpawn:(n,x,y)=>mk('obj_npc_human_parent',x,y,{npc_id:n,state:born('human_general')}).id,
   InteractableAdd:(i,x,y,r,l,f)=>{P.inter[i]={x,y,f};return true},PlayerSetPosition:(x,y)=>{P.player.x=x;P.player.y=y},LightAdd:()=>{P.lights++},
   CollisionWalkable:(x,y)=>{const c=Math.floor(x/16),r=Math.floor(y/16);return r<MH&&!(r>=95&&r<=101)&&!nav.has(c+','+r)},// a strip of trees where the train stands
   Dcos:a=>Math.cos(a*Math.PI/180),Dsin:a=>Math.sin(a*Math.PI/180),EventAssignFunction:(e,f)=>{assert(!P.ev[e]);P.ev[e]=f},
   CoopStateSet:(k,v)=>{assert(owner);shared[k]=v},CoopStateGet:(k,d)=>k in shared?shared[k]:d,CoopIsAuthority:()=>owner,CoopIsActive:()=>coop,CoopGetPlayers:()=>[0],CoopGetPlayerInstance:()=>P.player.id,CoopNotice:s=>P.notes.push(s),
-  NpcSetAiTarget:(n,t)=>{assert(owner&&t===P.player.id);P.targets.push(n)},GameIsInRaid:()=>P.raid,TimerExists:t=>t>0,TimerCreate:(s,f,r)=>P.timers.push(f),InventoryIsOpen:()=>false,
+  NpcSetAiTarget:(n,t)=>{assert(owner&&t===P.player.id&&typeof n==='number');const m=P.live.find(m=>m.id===n);if(m.state!=='human_general')return false;P.targets.push(n);return true},GameIsInRaid:()=>P.raid,TimerExists:t=>t>0,TimerCreate:(s,f,r)=>P.timers.push(f),InventoryIsOpen:()=>false,
   DrawRectangle:()=>{},DrawText:(x,y,s)=>P.text.push(s),DrawSpriteExt:(...a)=>{assert(a.length===9);P.drawn=a[0]},
   obj_enemy_ghoul:'obj_enemy_ghoul',obj_npc_human_parent:'obj_npc_human_parent',MAP_forest:1,MAP_makeshift_camp:2,MAP_industrial_area:3,MAP_swamp:4}
  vm.createContext(g);g.__tick=t=>{assert(Date.now()-t<=1000,'loop over a second');return true}
@@ -50,6 +52,7 @@ assert(A.g.zst_ready&&down&&up&&A.lights===6);assert(!Object.keys(A.inter).lengt
 assert.strictEqual(down.y<MH*16,true);assert(up.y>MH*16);assert(A.g.zst_inside(down.tele_x,down.tele_y));assert.deepStrictEqual([up.tele_x,up.tele_y],[A.g.zst_hatch_x,A.g.zst_hatch_y])
 assert(Math.hypot(up.tele_x-20*96,up.tele_y-16*96-56)<500);assert(A.notes.some(n=>/open hatch/.test(n)))
 const foes=A.live.filter(m=>['obj_enemy_ghoul','obj_npc_human_parent'].includes(m.obj)),room={x:down.tele_x,y:down.tele_y};assert.strictEqual(foes.length,3)
+assert(foes.every(f=>f.state!=='dummy'),'asleep for the whole raid: '+foes.filter(f=>f.state==='dummy').map(f=>f.npc_id||f.obj))
 const wall=(x,y)=>A.solids.some(([a,b,c,d])=>x>a&&x<c&&y>b&&y<d),blocked=(f,t)=>{for(let i=0;i<=400;i++)if(wall(f.x+(t.x-f.x)*i/400,f.y+(t.y-f.y)*i/400))return true;return false}
 for(const f of foes){const d=way(A,f,room);assert(d>0,'no way to the ladder');assert(blocked(f,room),'a wall has to be in the way');console.log(f.obj,'has a wall in the way and a route of',d,'tiles')}
 assert.strictEqual(way(A,room,{x:up.tele_x,y:up.tele_y}),-1,'the room is closed')

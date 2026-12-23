@@ -342,19 +342,24 @@ EventAssignFunction("map_generated",func(_area,_generator,_owner) {
         zst_code = zst_make_code()
         if ( _owner ) {
             CoopStateSet("code",zst_code)
-            _n = 0
-            while ( _n < ArrayLength(zst_ghouls) ) {
-                InstanceCreate(zst_x + zst_ghouls[_n][0] * 16 + 8,zst_y + zst_ghouls[_n][1] * 16 + 8,obj_enemy_ghoul)
-                _n += 1
-            }
-            _n = 0
-            while ( _n < ArrayLength(zst_bandits) ) {
-                NpcSpawn("bandit_novice",zst_x + zst_bandits[_n][0] * 16 + 8,zst_y + zst_bandits[_n][1] * 16 + 8)
-                _n += 1
-            }
         }
     }
 })
+
+-- The enemies come once the raid runs. The game puts any enemy made earlier to sleep, and one made in "map_generated"
+-- never wakes up: that is too late for the game's own wake-up call. (The bandit stood still because of this in v0.9.0.)
+zst_enemies = func() {
+    let _n = 0
+    while ( _n < ArrayLength(zst_ghouls) ) {
+        InstanceCreate(zst_x + zst_ghouls[_n][0] * 16 + 8,zst_y + zst_ghouls[_n][1] * 16 + 8,obj_enemy_ghoul)
+        _n += 1
+    }
+    _n = 0
+    while ( _n < ArrayLength(zst_bandits) ) {
+        NpcSpawn("bandit_novice",zst_x + zst_bandits[_n][0] * 16 + 8,zst_y + zst_bandits[_n][1] * 16 + 8)
+        _n += 1
+    }
+}
 
 -- ---------------- the enemies get called ----------------
 zst_player_inside = func() {
@@ -392,7 +397,7 @@ zst_call = func(_ref) {
     _n = 0
     while ( _n < ArrayLength(_all) ) {
         if ( zst_inside(_all[_n].x,_all[_n].y) ) {
-            NpcSetAiTarget(_all[_n],_ref)
+            NpcSetAiTarget(_all[_n].id,_ref)
         }
         _n += 1
     }
@@ -426,6 +431,9 @@ zst_second = func() {
 }
 
 EventAssignFunction("enter_raid",func() {
+    if ( zst_ready and CoopIsAuthority() ) {
+        zst_enemies()
+    }
     if ( TimerExists(zst_timer) == false ) {
         zst_timer = TimerCreate(1,func(_t) { zst_second() },true)
     }
