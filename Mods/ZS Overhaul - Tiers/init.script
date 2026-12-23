@@ -9,6 +9,8 @@ if ( ModApiGetVersion() < 5 ) {
 -- Chance in percent for T1, T2, T3, T4, T5. The rest stays normal.
 zso_gear_rates = [3,1.3,0.5,0.15,0.05]
 zso_pack_rates = [6,2.6,1,0.3,0.1]
+-- The same for containers in the vault of Object 12.
+zso_vault_rates = [24,16,9,4,1.5]
 -- Chance in percent that a found gun has one upgraded part (T1 to T3).
 zso_gun_part_chance = 5
 -- Chance in percent that a boss drops its legendary weapon, and again for a legendary backpack: multiply by this.
@@ -924,6 +926,12 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
     if ( StringPos("quest",_chest_id) > 0 or StringPos("prologue",_chest_id) > 0 ) {
         return
     }
+    let _gear = zso_gear_rates
+    let _packs = zso_pack_rates
+    if ( StringPos("zso_vault",_chest_id) == 1 ) {
+        _gear = zso_vault_rates
+        _packs = zso_vault_rates
+    }
     let _n = 0
     while ( _n < ArrayLength(_loot) ) {
         let _e = _loot[_n]
@@ -941,7 +949,7 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
                 }
             } else {
                 if ( _kind == "weapon" ) {
-                    _tier = zso_roll(zso_gear_rates)
+                    _tier = zso_roll(_gear)
                     if ( _tier > 0 ) {
                         zso_upgrade_gun(_e,_tier)
                     }
@@ -953,16 +961,16 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
                     }
                 }
                 if ( _kind == "armor" ) {
-                    _tier = zso_roll(zso_gear_rates)
+                    _tier = zso_roll(_gear)
                     if ( _tier > 0 ) {
                         zso_upgrade_armor(_e,_tier)
                     }
                 }
                 if ( _kind == "backpack" or _kind == "w_mod" ) {
                     if ( _kind == "backpack" ) {
-                        _tier = zso_roll(zso_pack_rates)
+                        _tier = zso_roll(_packs)
                     } else {
-                        _tier = zso_roll(zso_gear_rates)
+                        _tier = zso_roll(_gear)
                     }
                     let _id = "zso_t" + String(_tier) + "_" + _e.item
                     -- The item a quest asks for is always put in first and visible.
