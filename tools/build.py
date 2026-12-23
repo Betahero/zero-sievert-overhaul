@@ -6,7 +6,7 @@ import colorsys, json, os, re, sys, struct, zlib
 GD = sys.argv[1]
 NAMES = sys.argv[2] if len(sys.argv) > 2 else '-'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods')
-VER = 'v0.6.1'
+VER = 'v0.6.3'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -257,7 +257,6 @@ drawrows = '\n'.join('ObjectAddScript("obj_enemy_%s","%s",%s)' % (b,e,f) for b i
 mutrows = ',\n'.join('    ["%s","%s",%s,"%s",%s]' % (k,base,chance,name,f['hp']) for k,(base,name,chance,f,_,_,_) in NEW_MUTANTS.items())
 for k,(base,name,_,f,_,_,_) in NEW_MUTANTS.items(): npc[k] = dict(copy_from=base,name=name,**f)
 enemies = "-- ZS Overhaul: Enemies\n-- Most changes are in the gamedata folder. This script adds the new looks and the new mutants.\n" + API + """
-SpriteLoad("zso_spore","sprites/spore.png",1,0,8,8)
 SoundLoad("zso_howl","sounds/howl.ogg")
 
 -- enemy, sprites (idle, moving, dead), body container, colour swaps
@@ -437,7 +436,9 @@ EventAssignFunction("npc_died",func(_npc,_npc_id,_killer,_offscreen,_x,_y) {
                     let _made = GrenadeSpawn("grenade_rgd5",_x,_y,0,0)
                     if ( _made != undefined ) {
                         let _g = zso_self(_made)
-                        _g.sprite_index = SpriteGet("zso_spore")
+                        -- Must be one of the game's own sprites. In co-op the game sends a grenade's sprite as a bare number,
+                        -- and a mod's sprite can have another number on the other computer, which crashes the game.
+                        _g.sprite_index = SpriteGet("s_grenade_blast_chemical_32")
                         _g.fuse_time = %d
                         _g.damage_max = %d
                         _g.damage_min = %d
@@ -973,6 +974,8 @@ for mod,fs in files.items():
             if '&&' in code or '||' in code or '++' in code: err.append(mod+' bad operator')
             if known:
                 err += ['%s unknown function %s' % (mod,n) for n in set(re.findall(r'\b([A-Z]\w+)\(',code)) if n not in known]
+for mod,fs in files.items():
+    err += ['%s has a script line over 4,095 characters, which the game refuses' % mod for l in fs['init.script'].split('\n') if len(l) > 4095]
 if err: print('\n'.join(err)); sys.exit(1)
 
 for mod,fs in files.items():
@@ -985,11 +988,7 @@ for mod,fs in files.items():
     open(os.path.join(d,'icon.png'),'wb').write(png(COL[mod]))
 import shutil
 d = os.path.join(OUT,'ZS Overhaul - Enemies')
-for sub in ('sprites','sounds'): os.makedirs(os.path.join(d,sub),exist_ok=True)
-def spore(x,y):
-    r = ((x-7.5)**2+(y-7.5)**2)**.5
-    return (0,0,0,0) if r > 7 else (30,44,14,255) if r > 5.8 else (196,214,92,255) if (x-5)**2+(y-5)**2 < 4 else (118,148,44,255)
-open(os.path.join(d,'sprites','spore.png'),'wb').write(raw(16,16,spore))
+os.makedirs(os.path.join(d,'sounds'),exist_ok=True)
 shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)),'howl.ogg'), os.path.join(d,'sounds','howl.ogg'))
 print('OK: %d weapons, %d npcs, %d chests' % (len(ids),len(npc),len(CHESTS)))
 for i in ('makarov','mp5','ak_74','m4a1','akm','mosin','svd','mp_133'):
