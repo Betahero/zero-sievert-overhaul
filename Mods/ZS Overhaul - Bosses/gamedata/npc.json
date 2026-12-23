@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "usage": "npc",
+  "data": {
+    "zso_brute": {
+      "copy_from": "big",
+      "name": "Brute",
+      "hp": 420,
+      "damage_melee": 36,
+      "spd_alerted": 2.3,
+      "experience": 120,
+      "chest_dropped": "zso_drop_brute"
+    },
+    "zso_behemoth": {
+      "copy_from": "big",
+      "name": "Behemoth",
+      "hp": 1400,
+      "damage_melee": 50,
+      "spd_alerted": 1.7,
+      "experience": 320,
+      "chest_dropped": "zso_drop_behemoth"
+    },
+    "zso_broodmother": {
+      "copy_from": "spider",
+      "name": "Broodmother",
+      "hp": 900,
+      "damage_melee": 28,
+      "spd_not_alerted": 0.5,
+      "spd_alerted": 1.5,
+      "experience": 260,
+      "chest_dropped": "zso_drop_broodmother"
+    },
+    "zso_juggernaut": {
+      "npc_preset": "bandit_veteran",
+      "name": "Juggernaut",
+      "hp": 140,
+      "arma": "pkm",
+      "armor": "armor_bandit_6",
+      "backpack": "{no_backpack}",
+      "ammo_value": 3,
+      "spd_alerted": 0.5,
+      "experience": 90,
+      "chest_dropped": "zso_drop_juggernaut",
+      "ai": {
+        "profile": "bandit",
+        "training": "veteran",
+        "traits": {
+          "aggression": [
+            0.8,
+            1
+          ],
+          "risk_tolerance": [
+            0.8,
+            1
+          ]
+        }
+      }
+    },
+    "zso_warden": {
+      "npc_preset": "bandit_master",
+      "name": "The Warden",
+      "hp": 320,
+      "arma": "pkm",
+      "armor": "armor_loner_heavy",
+      "backpack": "{no_backpack}",
+      "ammo_value": 4,
+      "spd_alerted": 0.55,
+      "experience": 200,
+      "chest_dropped": "zso_drop_warden",
+      "ai": {
+        "profile": "bandit",
+        "training": "master",
+        "traits": {
+          "aggression": [
+            0.5,
+            0.7
+          ],
+          "risk_tolerance": [
+            0.5,
+            0.7
+          ]
+        }
+      }
+    },
+    "zso_warden_guard": {
+      "npc_preset": "bandit_skilled",
+      "name": "Warden's Guard",
+      "hp": 75,
+      "arma": [
+        "ak_74",
+        "akm",
+        "pp19_bizon"
+      ],
+      "armor": "armor_bandit_7",
+      "experience": 30,
+      "ai": {
+        "profile": "bandit",
+        "training": "skilled",
+        "traits": {
+          "aggression": [
+            0.8,
+            1
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "version": 0,
+  "usage": "roaming",
+  "data": {
+    "spawning": {
+      "templates": {
+        "zso_juggernaut": {
+          "npc_id": "zso_juggernaut",
+          "members": 1
+        },
+        "zso_warden": {
+          "npc_id": "zso_warden",
+          "members": 1,
+          "unique": true
+        },
+        "zso_warden_backup": {
+          "npc_id": "zso_warden_guard",
+          "members": 3
+        }
+      },
+      "maps": {
+        "makeshift_camp": {
+          "weights": {
+            "zso_juggernaut": 0.8
+          }
+        },
+        "industrial_area": {
+          "weights": {
+            "zso_juggernaut": 1,
+            "zso_warden": 0.4
+          }
+        },
+        "swamp": {
+          "weights": {
+            "zso_juggernaut": 0.8,
+            "zso_warden": 0.4
+          }
+        },
+        "mall": {
+          "weights": {
+            "zso_juggernaut": 0.8,
+            "zso_warden": 0.4
+          }
+        },
+        "city": {
+          "weights": {
+            "zso_juggernaut": 1,
+            "zso_warden": 0.5
+          }
+        },
+        "npp_outskirts": {
+          "weights": {
+            "zso_juggernaut": 0.8,
+            "zso_warden": 0.4
+          }
+        }
+      }
+    }
+  }
+}

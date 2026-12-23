@@ -1,0 +1,625 @@
+-- ZS Overhaul: Bosses
+-- Five big enemies: Brute, Behemoth and Broodmother (giant mutants), Juggernaut and The Warden (armored men).
+-- Written by tools/build_bosses.py, which puts the numbers and pictures in.
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+-- No "let" for these: event functions can only see mod variables.
+-- ---------------- numbers to tune ----------------
+-- map, chance in % of a Brute in a raid, chance in % of a giant boss (Behemoth or Broodmother)
+zsb_maps = [
+    [MAP_forest,45,8],
+    [MAP_makeshift_camp,55,15],
+    [MAP_industrial_area,60,25],
+    [MAP_swamp,65,30],
+    [MAP_city,60,25],
+    [MAP_npp_outskirts,60,25]
+]
+-- how far from every player a giant must start
+zsb_far = 650
+-- seconds between ground slams of the Behemoth, and between acid throws of the Broodmother
+zsb_slam_rest = 6
+zsb_spit_rest = 8
+-- share of a frontal hit that gets through the plates
+zsb_plates = {
+    zso_juggernaut : 0.5,
+    zso_warden : 0.45
+}
+-- health, only used where the game does not say how much an enemy started with
+zsb_health = {
+    zso_warden : 320
+}
+-- -------------------------------------------------
+
+@@SPRITES@@
+-- For each enemy: pairs of the game's own picture for a pose and ours.
+zsb_skins = {}
+let _skin = func(_id,_from,_to) {
+    if ( StructExists(zsb_skins,_id) == false ) {
+        StructSet(zsb_skins,_id,[])
+    }
+    ArrayPush(StructGet(zsb_skins,_id),[SpriteGet(_from),SpriteGet(_to)])
+}
+@@SKINS@@
+zsb_dead = {}
+zsb_mask = {}
+let _body = func(_id,_dead,_mask) {
+    StructSet(zsb_dead,_id,SpriteGet(_dead))
+    StructSet(zsb_mask,_id,SpriteGet(_mask))
+}
+@@BODIES@@
+-- armored men: standing, walking, gun
+zsb_men = {}
+let _man = func(_id,_idle,_move,_gun) {
+    StructSet(zsb_men,_id,[SpriteGet(_idle),SpriteGet(_move),SpriteGet(_gun)])
+}
+_man("zso_juggernaut","zso_jugg_idle","zso_jugg_move","zso_jugg_gun")
+_man("zso_warden","zso_warden_idle","zso_warden_move","zso_warden_gun")
+zsb_broken = [SpriteGet("zso_wardenb_idle"),SpriteGet("zso_wardenb_move")]
+zsb_shadow = SpriteGet("s_shadow")
+zsb_scorch = SpriteGet("s_grenade_scorch")
+zsb_acid = SpriteGet("s_grenade_blast_chemical_32")
+
+NpcSetBoss("zso_behemoth",true)
+NpcSetBoss("zso_broodmother",true)
+NpcSetBoss("zso_warden",true)
+
+-- Blueprints, when that part of the overhaul is installed.
+let _drop = func(_chest,_item,_chance) {
+    if ( ItemExists(_item) and ChestExists(_chest) ) {
+        ChestAddSpecialItem(_chest,_item,_chance)
+    }
+}
+_drop("zso_drop_warden","zso_bp_ash12",25)
+_drop("zso_drop_warden","zso_bp_scar_h_1",20)
+_drop("zso_drop_behemoth","zso_bp_ak_308",20)
+_drop("zso_drop_broodmother","zso_bp_val_heavy",20)
+
+zsb_timer = -1
+zsb_wait = -1
+zsb_venom = 0
+zsb_help_left = 0
+zsb_help_at = undefined
+
+-- The game hands events a reference; this gets the enemy itself, so its values can be changed.
+zsb_self = func(_ref) {
+    if ( _ref == undefined ) {
+        return undefined
+    }
+    let _found = ObjectGetAllInstances(_ref)
+    if ( ArrayLength(_found) > 0 ) {
+        return _found[0]
+    }
+    return undefined
+}
+
+zsb_is_giant = func(_id) {
+    return _id == "zso_brute" or _id == "zso_behemoth" or _id == "zso_broodmother"
+}
+
+zsb_type = func(_m) {
+    if ( _m == undefined ) {
+        return "none"
+    }
+    if ( StructExists(_m,"npc_id") == false ) {
+        return "none"
+    }
+    return _m.npc_id
+}
+
+-- ---------------- looks ----------------
+-- The game sets its own picture for every pose. Ours is only worn while drawing and taken off right after,
+-- so the enemy's own timing stays right and co-op never sends one of our pictures to the other computer.
+zsb_paint = func(_npc) {
+    let _m = zsb_self(_npc)
+    let _id = zsb_type(_m)
+    if ( zsb_is_giant(_id) ) {
+        -- The hit area follows the big body. Set here so it is also right on the joining player's side.
+        if ( _m.mask_index != StructGet(zsb_mask,_id) ) {
+            _m.mask_index = StructGet(zsb_mask,_id)
+        }
+        if ( _m.image_alpha > 0 ) {
+            if ( _id == "zso_behemoth" ) {
+                DrawSpriteExt(zsb_shadow,4,_m.x,_m.y + 15,2.1,0.9,0,0,0.45 * _m.image_alpha)
+            }
+            if ( _id == "zso_brute" ) {
+                DrawSpriteExt(zsb_shadow,4,_m.x,_m.y + 15,1.3,0.7,0,0,0.4 * _m.image_alpha)
+            }
+            if ( _id == "zso_broodmother" ) {
+                DrawSpriteExt(zsb_shadow,4,_m.x,_m.y + 13,2.3,1,0,0,0.45 * _m.image_alpha)
+            }
+        }
+        let _poses = StructGet(zsb_skins,_id)
+        let _n = 0
+        while ( _n < ArrayLength(_poses) ) {
+            if ( _poses[_n][0] == _m.sprite_index ) {
+                _m.zsb_real = _poses[_n][0]
+                _m.sprite_index = _poses[_n][1]
+                return
+            }
+            _n += 1
+        }
+    }
+}
+
+zsb_unpaint = func(_npc) {
+    let _m = zsb_self(_npc)
+    if ( _m != undefined ) {
+        if ( StructExists(_m,"zsb_real") ) {
+            if ( _m.zsb_real != undefined ) {
+                _m.sprite_index = _m.zsb_real
+                _m.zsb_real = undefined
+            }
+        }
+    }
+}
+
+-- Less than half of the health left: The Warden's plates are gone.
+zsb_is_broken = func(_m) {
+    let _full = StructGet(zsb_health,_m.npc_id)
+    if ( StructExists(_m,"hp_full") ) {
+        if ( _m.hp_full != undefined and _m.hp_full > 1 ) {
+            _full = _m.hp_full
+        }
+    }
+    if ( StructExists(_m,"coop_hp_full") ) {
+        if ( _m.coop_hp_full != undefined and _m.coop_hp_full > 1 ) {
+            _full = _m.coop_hp_full
+        }
+    }
+    return _m.hp < _full * 0.5
+}
+
+FilterAssignFunction("npc_draw",func(_show,_npc) {
+    let _m = zsb_self(_npc)
+    let _look = StructGet(zsb_men,zsb_type(_m))
+    if ( _look != undefined ) {
+        if ( _m.mask_index != StructGet(zsb_mask,_m.npc_id) ) {
+            _m.mask_index = StructGet(zsb_mask,_m.npc_id)
+        }
+        -- The small gun of the game would hang at the knees. Ours is drawn afterwards.
+        _m.draw_weapon = false
+        let _pose = 1
+        if ( _m.sprite_index == _m.sprite_idle ) {
+            _pose = 0
+        }
+        _m.zsb_real = _m.sprite_index
+        _m.sprite_index = _look[_pose]
+        if ( _m.npc_id == "zso_warden" ) {
+            if ( zsb_is_broken(_m) ) {
+                _m.sprite_index = zsb_broken[_pose]
+            }
+        }
+    }
+    return _show
+})
+
+EventAssignFunction("npc_draw_end",func(_npc) {
+    let _m = zsb_self(_npc)
+    let _look = StructGet(zsb_men,zsb_type(_m))
+    if ( _look != undefined ) {
+        zsb_unpaint(_npc)
+        let _turn = _m.weapon_pointing_direction
+        let _flip = 1
+        if ( _m.image_xscale < 0 ) {
+            _flip = -1
+        }
+        DrawSpriteExt(_look[2],0,_m.x + 2 * _flip,_m.y - 2,1,_flip,_turn,16777215,_m.image_alpha)
+    }
+})
+
+-- ---------------- giants arrive ----------------
+zsb_become = func(_made,_id,_name,_hp) {
+    let _m = zsb_self(_made)
+    if ( _m == undefined ) {
+        return undefined
+    }
+    -- The game multiplies the health for difficulty and co-op a moment later.
+    _m.npc_id = _id
+    _m.zso_type = _id
+    _m.npc_name = _name
+    _m.hp = _hp
+    _m.mask_index = StructGet(zsb_mask,_id)
+    zsb_ready(_m)
+    -- In co-op a body's picture is sent as a bare number, so there the body keeps the game's own picture.
+    if ( CoopIsActive() == false ) {
+        _m.sprite_dead = StructGet(zsb_dead,_id)
+    }
+    return _m
+}
+
+zsb_ready = func(_m) {
+    if ( StructExists(_m,"zsb_slam") == false ) {
+        _m.zsb_slam = 0
+        _m.zsb_rest = 3
+        _m.zsb_broods = 0
+    }
+}
+
+zsb_free = func(_x,_y) {
+    return CollisionWalkable(_x,_y) and CollisionWalkable(_x - 28,_y) and CollisionWalkable(_x + 28,_y) and CollisionWalkable(_x,_y - 28) and CollisionWalkable(_x,_y + 28) and CollisionWalkable(_x - 20,_y - 20) and CollisionWalkable(_x + 20,_y + 20)
+}
+
+zsb_far_from_players = func(_x,_y) {
+    let _slots = CoopGetPlayers()
+    let _n = 0
+    while ( _n < ArrayLength(_slots) ) {
+        let _p = zsb_self(CoopGetPlayerInstance(_slots[_n]))
+        if ( _p != undefined ) {
+            if ( PointDistance(_x,_y,_p.x,_p.y) < zsb_far ) {
+                return false
+            }
+        }
+        _n += 1
+    }
+    return true
+}
+
+-- A giant starts where a normal mutant already stands: that spot is reachable and in mutant land.
+zsb_place = func(_object,_id,_name,_hp) {
+    let _spots = []
+    let _groups = [obj_enemy_ghoul,obj_enemy_wolf_brown,obj_enemy_boar,obj_enemy_blink,obj_enemy_spider]
+    let _g = 0
+    while ( _g < ArrayLength(_groups) ) {
+        let _all = ObjectGetAllInstances(_groups[_g])
+        let _n = 0
+        while ( _n < ArrayLength(_all) ) {
+            ArrayPush(_spots,[_all[_n].x,_all[_n].y])
+            _n += 1
+        }
+        _g += 1
+    }
+    let _tries = 0
+    while ( _tries < 40 and ArrayLength(_spots) > 0 ) {
+        let _s = _spots[Floor(Random(ArrayLength(_spots) - 0.01))]
+        if ( zsb_far_from_players(_s[0],_s[1]) and zsb_free(_s[0],_s[1]) ) {
+            return zsb_become(InstanceCreate(_s[0],_s[1],_object),_id,_name,_hp)
+        }
+        _tries += 1
+    }
+    return undefined
+}
+
+zsb_any_giant = func(_object) {
+    let _all = ObjectGetAllInstances(_object)
+    let _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        if ( zsb_is_giant(_all[_n].npc_id) ) {
+            return true
+        }
+        _n += 1
+    }
+    return false
+}
+
+zsb_arrive = func() {
+    let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
+    if ( _map == undefined or zsb_any_giant(obj_enemy_big) or zsb_any_giant(obj_enemy_spider) ) {
+        return
+    }
+    let _n = 0
+    while ( _n < ArrayLength(zsb_maps) ) {
+        let _r = zsb_maps[_n]
+        if ( _r[0] == _map.area ) {
+            if ( Random(100) < _r[1] ) {
+                zsb_place(obj_enemy_big,"zso_brute","Brute",@@HP_BRUTE@@)
+            }
+            if ( Random(100) < _r[2] ) {
+                if ( Random(100) < 50 ) {
+                    zsb_place(obj_enemy_big,"zso_behemoth","Behemoth",@@HP_BEHEMOTH@@)
+                } else {
+                    zsb_place(obj_enemy_spider,"zso_broodmother","Broodmother",@@HP_BROODMOTHER@@)
+                }
+            }
+        }
+        _n += 1
+    }
+}
+
+-- ---------------- the Behemoth's slam ----------------
+zsb_slam_start = func(_m) {
+    let _g = zsb_self(GrenadeSpawn("grenade_rgd5",_m.x,_m.y + 10,0,0))
+    if ( _g != undefined ) {
+        -- Lies still under the Behemoth and marks the ground, then bursts as the arms come down.
+        -- Must be one of the game's own pictures, or co-op crashes.
+        _g.sprite_index = zsb_scorch
+        _g.throw_min = 0
+        _g.detonation_point = 0.01
+        _g.distance_travelled = 1
+        _g.fuse_time = 52
+        _g.damage_max = 45
+        _g.damage_min = 12
+        _g.radius_max_damage = 44
+        _g.radius_min_damage = 84
+        _g.zsb_own = true
+        _m.zsb_slam = 1
+        _m.zsb_rest = zsb_slam_rest
+    }
+}
+
+zsb_big_step = func(_npc) {
+    let _m = zsb_self(_npc)
+    let _id = zsb_type(_m)
+    if ( ( _id == "zso_brute" or _id == "zso_behemoth" ) and CoopIsAuthority() ) {
+        zsb_ready(_m)
+        if ( _m.state != "mutant_patrol" ) {
+            -- While hunting it follows the game's own paths. Its wide body may brush a wall without being "stuck".
+            _m.unstuck_counter_timer = 0
+        }
+        if ( _m.zsb_slam > 0 ) {
+            _m.zsb_slam += 1
+            _m.hspd = 0
+            _m.vspd = 0
+            if ( _m.zsb_slam < 52 ) {
+                _m.state = "big_attack1"
+                let _f = 0
+                if ( _m.zsb_slam > 8 ) { _f = 1 }
+                if ( _m.zsb_slam > 18 ) { _f = 2 }
+                if ( _m.zsb_slam > 45 ) { _f = 3 }
+                _m.image_index = _f
+            } else {
+                _m.zsb_slam = 0
+                _m.image_index = 4
+            }
+        }
+    }
+}
+
+zsb_brood_step = func(_npc) {
+    let _m = zsb_self(_npc)
+    if ( zsb_type(_m) == "zso_broodmother" and CoopIsAuthority() ) {
+        zsb_ready(_m)
+        if ( _m.state != "mutant_patrol" ) {
+            _m.unstuck_counter_timer = 0
+        }
+    }
+}
+
+ObjectAddScript("obj_enemy_big","draw_normal_event",zsb_paint)
+ObjectAddScript("obj_enemy_big","draw_end_event",zsb_unpaint)
+ObjectAddScript("obj_enemy_big","step_normal_event",zsb_big_step)
+ObjectAddScript("obj_enemy_spider","draw_normal_event",zsb_paint)
+ObjectAddScript("obj_enemy_spider","draw_end_event",zsb_unpaint)
+ObjectAddScript("obj_enemy_spider","step_normal_event",zsb_brood_step)
+
+-- ---------------- the Broodmother ----------------
+zsb_hatch = func(_b) {
+    let _prey = zsb_self(_b.target)
+    let _n = 0
+    while ( _n < 3 ) {
+        let _x = _b.x - 24 + _n * 24
+        let _y = _b.y + 14
+        if ( CollisionWalkable(_x,_y) == false ) {
+            _x = _b.x
+            _y = _b.y
+        }
+        let _o = zsb_self(InstanceCreate(_x,_y,obj_enemy_spider))
+        if ( _o != undefined and _prey != undefined ) {
+            _o.last_seen_x = _prey.x
+            _o.last_seen_y = _prey.y
+            _o.enemy_seen = true
+            _o.search_target_id = _b.target
+            _o.state = "mutant_alert"
+        }
+        _n += 1
+    }
+}
+
+zsb_spit = func(_b,_prey) {
+    let _g = zsb_self(GrenadeSpawn("grenade_chemical",_b.x,_b.y - 6,PointDirection(_b.x,_b.y,_prey.x,_prey.y),PointDistance(_b.x,_b.y,_prey.x,_prey.y)))
+    if ( _g != undefined ) {
+        _g.sprite_index = zsb_acid
+        _g.damage_max = 28
+        _g.damage_min = 10
+        _g.radius_max_damage = 28
+        _g.radius_min_damage = 48
+        _g.zsb_own = true
+    }
+}
+
+zsb_brood_second = func(_b) {
+    zsb_ready(_b)
+    if ( StructExists(_b,"hp_full") ) {
+        if ( _b.hp_full != undefined and _b.hp_full > 1 and _b.state != "mutant_patrol" ) {
+            let _due = 0
+            if ( _b.hp < _b.hp_full * 0.66 ) { _due = 1 }
+            if ( _b.hp < _b.hp_full * 0.33 ) { _due = 2 }
+            if ( _b.zsb_broods < _due ) {
+                _b.zsb_broods += 1
+                zsb_hatch(_b)
+            }
+        }
+    }
+    if ( _b.zsb_rest > 0 ) {
+        _b.zsb_rest -= 1
+    } else {
+        if ( _b.state == "mutant_alert" and InstanceExists(_b.target) ) {
+            let _prey = zsb_self(_b.target)
+            let _far = PointDistance(_b.x,_b.y,_prey.x,_prey.y)
+            if ( _far > 60 and _far < 210 ) {
+                _b.zsb_rest = zsb_spit_rest
+                zsb_spit(_b,_prey)
+            }
+        }
+    }
+}
+
+zsb_behemoth_second = func(_b) {
+    zsb_ready(_b)
+    if ( _b.zsb_rest > 0 ) {
+        _b.zsb_rest -= 1
+    } else {
+        if ( _b.state == "mutant_alert" and InstanceExists(_b.target) ) {
+            let _prey = zsb_self(_b.target)
+            if ( PointDistance(_b.x,_b.y,_prey.x,_prey.y) < 90 ) {
+                zsb_slam_start(_b)
+            }
+        }
+    }
+}
+
+-- ---------------- The Warden calls for help ----------------
+zsb_warden_breaks = func(_npc,_m) {
+    _m.zsb_called = true
+    NpcSetAiTrait(_npc,"aggression",1)
+    NpcSetAiTrait(_npc,"risk_tolerance",1)
+    CoopNotice("The Warden's armor breaks. Backup is on the way.")
+    RoamingSpawnGroup("zso_warden_backup")
+    RoamingAddNoise(_m.x,_m.y)
+    zsb_help_at = _npc
+    zsb_help_left = 90
+}
+
+-- Backup comes from the edge of the map, and is told every few seconds where The Warden fights.
+zsb_send_help = func() {
+    let _w = undefined
+    if ( InstanceExists(zsb_help_at) ) {
+        _w = zsb_self(zsb_help_at)
+    }
+    if ( _w == undefined ) {
+        zsb_help_left = 0
+        return
+    }
+    if ( InstanceExists(_w.target) == false ) {
+        return
+    }
+    let _prey = zsb_self(_w.target)
+    let _all = ObjectGetAllInstances(obj_npc_human_parent)
+    let _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        if ( _all[_n].npc_id == "zso_warden_guard" ) {
+            NpcAlert(_all[_n].id,_prey.x,_prey.y,_w.target)
+        }
+        _n += 1
+    }
+}
+
+-- ---------------- damage ----------------
+FilterAssignFunction("npc_damage",func(_value,_npc,_source) {
+    let _m = zsb_self(_npc)
+    let _id = zsb_type(_m)
+    let _s = zsb_self(_source)
+    if ( _s != undefined and _m != undefined ) {
+        if ( StructExists(_s,"zsb_own") ) {
+            if ( _m.faction == "Mutants" ) {
+                -- Slams and acid do not hurt other mutants.
+                return 0
+            }
+        }
+        let _through = StructGet(zsb_plates,_id)
+        if ( _through != undefined ) {
+            if ( _id == "zso_warden" and zsb_is_broken(_m) ) {
+                return _value
+            }
+            let _off = Abs(AngleDifference(PointDirection(_m.x,_m.y,_s.x,_s.y),_m.weapon_pointing_direction))
+            if ( _off < 65 ) {
+                return _value * _through
+            }
+        }
+    }
+    return _value
+})
+
+EventAssignFunction("npc_damaged",func(_npc,_damage,_hp_after,_attacker) {
+    let _m = zsb_self(_npc)
+    let _id = zsb_type(_m)
+    if ( _id == "zso_brute" and _hp_after <= 0 ) {
+        -- A killing hit counts as the normal Big, so hunting quests still progress.
+        _m.npc_id = "big"
+    }
+    if ( _id == "zso_warden" and _hp_after > 0 and CoopIsAuthority() ) {
+        if ( StructExists(_m,"zsb_called") == false and zsb_is_broken(_m) ) {
+            zsb_warden_breaks(_npc,_m)
+        }
+    }
+})
+
+EventAssignFunction("npc_died",func(_npc,_npc_id,_killer,_offscreen,_x,_y) {
+    if ( _offscreen == false ) {
+        let _m = zsb_self(_npc)
+        if ( _m != undefined ) {
+            if ( StructExists(_m,"zso_type") ) {
+                if ( zsb_is_giant(_m.zso_type) ) {
+                    -- Back to the new type, so the body has its own loot.
+                    _m.npc_id = _m.zso_type
+                }
+            }
+        }
+    }
+})
+
+EventAssignFunction("npc_spawned",func(_npc,_npc_id) {
+    if ( StructGet(zsb_men,_npc_id) != undefined ) {
+        let _m = zsb_self(_npc)
+        if ( _m != undefined and CoopIsActive() == false ) {
+            _m.sprite_dead = StructGet(zsb_dead,_npc_id)
+        }
+    }
+})
+
+FilterAssignFunction("player_damage",func(_value,_player,_source,_cause) {
+    if ( _cause == "mutant_melee" and _value > 0 ) {
+        if ( zsb_type(zsb_self(_source)) == "zso_broodmother" ) {
+            PlayerAddModifier("zsb_venom","walk_speed",-30)
+            zsb_venom = 5
+        }
+    }
+    return _value
+})
+
+-- ---------------- once a second ----------------
+zsb_second = func() {
+    if ( zsb_venom > 0 ) {
+        zsb_venom -= 1
+        if ( zsb_venom == 0 ) {
+            PlayerRemoveModifier("zsb_venom")
+        }
+    }
+    if ( GameIsInRaid() and CoopIsAuthority() ) {
+        if ( zsb_wait > 0 ) {
+            zsb_wait -= 1
+            if ( zsb_wait == 0 ) {
+                zsb_arrive()
+            }
+        }
+        let _all = ObjectGetAllInstances(obj_enemy_big)
+        let _n = 0
+        while ( _n < ArrayLength(_all) ) {
+            if ( _all[_n].npc_id == "zso_behemoth" ) {
+                zsb_behemoth_second(_all[_n])
+            }
+            _n += 1
+        }
+        _all = ObjectGetAllInstances(obj_enemy_spider)
+        _n = 0
+        while ( _n < ArrayLength(_all) ) {
+            if ( _all[_n].npc_id == "zso_broodmother" ) {
+                zsb_brood_second(_all[_n])
+            }
+            _n += 1
+        }
+        if ( zsb_help_left > 0 ) {
+            zsb_help_left -= 1
+            if ( zsb_help_left % 4 == 0 ) {
+                zsb_send_help()
+            }
+        }
+    }
+}
+
+EventAssignFunction("enter_raid",func() {
+    zsb_wait = 6
+    zsb_help_left = 0
+    if ( TimerExists(zsb_timer) == false ) {
+        zsb_timer = TimerCreate(1,func(_t) { zsb_second() },true)
+    }
+})
+EventAssignFunction("enter_hub",func() {
+    zsb_wait = -1
+    zsb_help_left = 0
+    zsb_venom = 0
+    PlayerRemoveModifier("zsb_venom")
+})
+ShowDebugMessage("[ZS Overhaul] bosses loaded")
