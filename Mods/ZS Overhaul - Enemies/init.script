@@ -5,7 +5,6 @@ if ( ModApiGetVersion() < 5 ) {
     return
 }
 
-SpriteLoad("zso_spore","sprites/spore.png",1,0,8,8)
 SoundLoad("zso_howl","sounds/howl.ogg")
 
 -- enemy, sprites (idle, moving, dead), body container, colour swaps
@@ -244,7 +243,9 @@ EventAssignFunction("npc_died",func(_npc,_npc_id,_killer,_offscreen,_x,_y) {
                     let _made = GrenadeSpawn("grenade_rgd5",_x,_y,0,0)
                     if ( _made != undefined ) {
                         let _g = zso_self(_made)
-                        _g.sprite_index = SpriteGet("zso_spore")
+                        -- Must be one of the game's own sprites. In co-op the game sends a grenade's sprite as a bare number,
+                        -- and a mod's sprite can have another number on the other computer, which crashes the game.
+                        _g.sprite_index = SpriteGet("s_grenade_blast_chemical_32")
                         _g.fuse_time = 80
                         _g.damage_max = 70
                         _g.damage_min = 20
