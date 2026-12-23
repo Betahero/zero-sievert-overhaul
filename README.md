@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.10.0, for ZERO Sievert 1.5.1)
+# ZS Overhaul (v0.10.1, for ZERO Sievert 1.5.1)
 
 Install: copy the ten folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -51,6 +51,7 @@ On the Forest, Makeshift Camp, Industrial Area and Swamp maps an open hatch lies
 part and a bandit in the right part, and they are sent to you every 15 seconds. The box on the left of the screen shows a room
 code. In co-op it also says if your room is the same as the host's. Switch the folder off when you don't need it.
 
+New in v0.10.1: all guns and attachments redrawn with cleaner, more detailed shapes (Weapon Looks folder). The other folders are unchanged.
 New in v0.10.0: the Bunker folder, and better tier odds in its vault (Tiers folder). The other folders are unchanged.
 New in v0.9.1: the bandit in the test room wakes up, moves and shoots (Test Room folder). Every player needs the update.
 New in v0.9.0: the Test Room folder. The other folders are unchanged.

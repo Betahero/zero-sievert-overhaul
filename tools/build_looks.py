@@ -5,7 +5,7 @@ import csv, json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, 'looks'))
 import art, icons
 from PIL import Image
-REF = sys.argv[1]; VER = 'v0.6.2'
+REF = sys.argv[1]; VER = 'v0.10.1'
 OUT = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Weapon Looks')
 
 def load(f):

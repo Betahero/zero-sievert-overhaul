@@ -1,5 +1,6 @@
 """Inventory pictures of the attachments, about twice the in-hand size. Each entry returns text rows."""
-R={'st':'ebcaK','lt':'heebc','tan':'vvuts','od':'88765','aug':'44321','wood':'OOoij','bake':'rrqqp','plum':'PPMmn'}
+# highlight, light, middle, dark, slot. Highlight = light on purpose: the look is two or three flat tones.
+R={'st':'bbcaK','lt':'eebcK','tan':'vvuts','od':'88765','aug':'44321','wood':'OOoij','bake':'rrqpp','plum':'PPMmn'}
 def blank(w,h): return [['.']*w for _ in range(h)]
 def rows(g): return [''.join(r) for r in g]
 def hgv(w,h,m='st',top=1,bot=0,slots=(3,1),lines=1,taper=0,lip=0):
@@ -10,7 +11,7 @@ def hgv(w,h,m='st',top=1,bot=0,slots=(3,1),lines=1,taper=0,lip=0):
         if top and x%2==0 and x<w-taper: g[0][x]=L
         for y in range(h):
             if y>=h-cut: continue
-            g[y0+y][x]=H if y==1 and h>4 else L if y==0 else D if y>=h-1-cut else M
+            g[y0+y][x]=L if y<(2 if h>6 else 1) else D if y>=h-1-cut else M
         if bot and x%2==0 and 0<x<w-taper: g[T-1][x]=D
     s,p=slots
     if s:
@@ -18,9 +19,9 @@ def hgv(w,h,m='st',top=1,bot=0,slots=(3,1),lines=1,taper=0,lip=0):
         for yy in ys:
             x=lip+2
             while x+s<=w-2-taper:
-                for i in range(s): g[yy][x+i]=K
-                if h>5 and lines==1:
-                    for i in range(s): g[yy+1][x+i]=D
+                for i in range(s):
+                    g[yy][x+i]='#'
+                    if s>1 and h>5 and lines==1: g[yy-1][x+i]='#'
                 x+=s+p
     for y in range(h):
         for x in range(lip): g[y0+y][x]=D if x==lip-1 else M if y else L
@@ -32,15 +33,15 @@ def cyl(w,h,m='st',neck=0,bands=(),cuts=(),cap=None,knurl=0,flats=0):
     for x in range(w):
         for y in range(h):
             if x<neck and (y==0 or y==h-1): continue
-            c=L if y==0 or (x<neck and y==1) else H if y==1 and not flats else D if y>=h-2 else M
-            if knurl and 0<y<h-1 and (x+y)%2 and x<neck+knurl: c=D
+            c=L if y==0 or (x<neck and y==1) else L if y==1 and h>6 and not flats else D if y>=h-(2 if h>5 else 1) else M
+            if knurl and 0<y<h-1 and x%2 and neck<x<neck+knurl: c=D
             if flats and y==h//2: c=L
             g[y][x]=c
     for b in bands:
         for y in range(h): g[y][b]=K if y else D
     for a,b in cuts:
         for x in range(a,b):
-            for y in range(2,h-2): g[y][x]=K
+            for y in range(2,h-2): g[y][x]='#'
     for y in range(h):
         if g[y][w-1]!='.': g[y][w-1]=cap or D
     return rows(g)
@@ -53,16 +54,14 @@ def mag(w,h,curve=0,style='v',m='st',win=None,round_='y',base=1,lean=0):
     for y in range(h):
         o=sh(y)
         for x in range(w):
-            c=H if x==1 else L if x in(0,2) else D if x>=w-1 else M
+            c=H if x==1 else L if x==0 else D if x>=w-1 else M
             if style=='v' and x in(w//2,w//2+2) and 1<y<h-2: c=D
-            if style=='h' and 2<y<h-2 and y%4==3 and x>1: c=L if x<w-1 else M
-            if style=='h' and 2<y<h-2 and y%4==0 and x>1: c=D
+            if style=='h' and 2<y<h-2 and y%4==0 and 1<x<w-1: c=D
             if style=='p' and y>h//3 and y%3==0 and 0<x<w-1: c=D
-            if style=='p' and y>h//3 and y%3==1 and 1<x<w-2: c=L
-            if style=='w' and 1<y<h-2 and 0<x<w-1: c=M if (x+y)%2 else L
-            if style=='x' and 1<y<h-2 and 0<x<w-1: c=D if (y%4==0 or x%4==3) else M if x>2 else L
+            if style=='w' and 1<y<h-2 and 0<x<w-1: c=D if y%4==0 and x%3==2 else c
+            if style=='x' and 1<y<h-2 and 0<x<w-1: c=D if y%4==0 and x>1 else c
             if win and x==w//2 and 2<y<h-3 and y%2: c='y'
-            if base and y>=h-2: c=D if y==h-1 else L if x<2 else M
+            if base and y>=h-2: c=D if y==h-1 else M
             g[y+2][x+o]=c
     if base:
         o=sh(h-1);g[h+1][min(W,w+o)]=D
@@ -81,7 +80,7 @@ def drum(r,m='st',neck=6,nh=5,kind='ring'):
             c=M
             if q>r-.7: c=L if y<r else D
             elif q>r-1.7: c=H if y<r*.7 else M
-            elif kind=='ring': c=D if int(q)%3==1 else M
+            elif kind=='ring': c=D if int(q)==r//2 else M
             elif kind=='spoke': c=D if x==r or y==r or abs(abs(x-r)-abs(y-r))<1 else M
             elif kind=='grid': c=K if (x%4 in(1,2) and y%4 in(1,2)) else M
             if q<1.5: c=L if kind!='holes' else K
@@ -98,7 +97,7 @@ def grip(w,h,lean,style='n',m='st',tang=0):
         o=lean-round(lean*y/(h-1))
         for x in range(w):
             c=L if x==0 else H if x==1 else D if x>=w-1 else M
-            if style=='c' and 2<y<h-2 and 1<x<w-1 and (x+y)%2: c=D
+            if style=='c' and 2<y<h-2 and 1<x<w-1 and y%3==1 and x%2==0: c=K
             if style=='l' and y>2 and y%3==0 and 1<x<w-1: c=D
             if style=='f' and x==w-1 and y%3==2: c='.'
             if y==h-1: c=D
@@ -115,7 +114,7 @@ def scope(w,h,turret,obj=5,eye=4,lens='G',m='st',feet=(6,17),tube=2,back=None):
     for x in range(w):
         t=0 if x<eye or x>=w-obj else tube//2
         for y in range(t,h-t):
-            i=y-t;n=h-2*t;g[y0+y][x]=L if i==0 else H if i==1 and n>4 else D if i>=n-1 else M
+            i=y-t;n=h-2*t;g[y0+y][x]=L if i==0 else L if i==1 and n>6 else D if i>=n-1 else M
     for x in range(turret,turret+4):
         g[0][x]=L;g[1][x]=M if x<turret+3 else D
         g[y0+tube//2][x]=M
@@ -194,14 +193,14 @@ I_('ak74u_handguard_1',['c'+r+'c' for r in hgv(14,3,'wood',top=0,slots=(0,1))]+[
 gr=['.....jjjjjjj','.....OoiiJ'.replace('J','j'),'....Oooij','....Ooij','...Oooij','...Ooij','..ooij']
 for n,t in(('ak_wooden_grip',['cc'+'O'*11+'cb','cc'+'o'*11+'ca']),('ak_wooden_grip_rail',['b.'*7+'b','b'*15])):
     I_(n,t+['a'*15]+hgv(15,3,'wood',top=0,slots=(0,1))+gr)
-I_('ar15_handguard_1',['..'+'b'*16+'..','b'+'e'*17+'bc','c'+'cK'*8+'ccc','c'*20,'c'+'cK'*8+'ccc','ca'+'a'*16+'aa','..'+'a'*15])
+I_('ar15_handguard_1',['..'+'b'*16+'..','b'*18+'bc','c'+'cK'*8+'ccc','c'*20,'c'+'cK'*8+'ccc','ca'+'a'*16+'aa','..'+'a'*15])
 for n,w in(('famas_handguard_1',25),('protecta_handguard',28),('spas_handguard',19),('svt_handguard',22),('pistol_50bmg_handguard',13),('groza_handguard_1',14),('mp153_handguard_1',22),('pp91_handguard',5),('p90_handguard',7)):
     I_(n,[('b.'*30)[:w],'b'*w,('cK'*30)[:w],'a'*w])
 x=I['mod_groza_handguard_1_i'][1];I_('groza_handguard_2',x+['....cccc......','....acca......']+x[::-1])
-I_('famas_handguard_2',['.'*26+'bbbbbbbbbbbb..','.'*25+'beeeeeeeeeeeec.','.'*25+'cKcKcKcKcKcKcc.','.'*25+'cccccccccccccc.','.'*25+'cKcKcKcKcKcKca.','b.'*12+'.ccccccccccccaa.','b'*25+'aaaaaaaaaaaaa..','cK'*12+'c','a'*25])
+I_('famas_handguard_2',['.'*26+'bbbbbbbbbbbb..','.'*25+'bbbbbbbbbbbbbc.','.'*25+'cKcKcKcKcKcKcc.','.'*25+'cccccccccccccc.','.'*25+'cKcKcKcKcKcKca.','b.'*12+'.ccccccccccccaa.','b'*25+'aaaaaaaaaaaaa..','cK'*12+'c','a'*25])
 I_('aug_def_handguard',['bbbbbb','ccccca','aaaa..','.aa...'])
 I_('fn2000_handguard',['b.......','cb......','ccb.....','cccb....','ccccb...','cccccb..','ccccccb.','cccccccb','ccccccca','aaaaaaa.'])
-I_('fn2000_handguard_emitter',['bb............','ccbb..........','ccccbb........','cccccebb......','ccccccceebb...','cccccccccceeb.','cccKKcKKccccch','ccccccccccccc.','cccccccccccca.','aaaaaaaaaaa...'])
+I_('fn2000_handguard_emitter',['bb............','ccbb..........','ccccbb........','cccccebb......','cccccccbbbb...','ccccccccccbbb.','cccKKcKKccccch','ccccccccccccc.','cccccccccccca.','aaaaaaaaaaa...'])
 I_('fn2000_handguard_heatsink',['b.........','cb........','Kcb.......','KcKb......','KcKcb.....','KcKcKb....','KcKcKcb...','KcKcKcKb..','KcKcKcKcb.','ccccccccca','aaaaaaaaa.'])
 # grips -----------------------------------------------------------------
 for n,a in {'ak74_grip_2_b':dict(w=7,h=13,lean=3,style='l',tang=2),'ak74_grip_2_y':dict(w=7,h=13,lean=3,style='l',tang=2,m='tan'),
@@ -250,7 +249,7 @@ def bar(w,rear,gas=None,sight=None,tip=4,step=None):
     def box(x,n,h):
         for i in range(x,min(w,x+n)):
             y=5-h//2
-            for j in range(h): g[y+j][i]='b' if j==0 else 'a' if j==h-1 else 'e' if j==1 and h>3 else 'c'
+            for j in range(h): g[y+j][i]='b' if j==0 else 'a' if j==h-1 else 'c'
     box(0,w,3);box(0,rear,5);box(2,3,6)
     if step: box(step,w-step,2)
     if gas: box(gas,4,6)
@@ -264,21 +263,21 @@ I_('ak74_barrel_1',bar(44,9,18,36));I_('ak74_barrel_2',bar(60,9,26,50));I_('ar15
 I_('g36_barrel_1',bar(34,10,22));I_('g36_barrel_2',bar(58,10,36));I_('mk47_barrel_1',bar(36,9,22));I_('mk47_barrel_2',bar(58,9,36));I_('scar_barrel_1',bar(44,8,14,33));I_('scar_barrel_2',bar(62,8,16,50))
 # lights, lasers --------------------------------------------------------
 I_('laser_box_tan',['....vvvv....','...vuuuut...','vvvvvvvvvvvg','vuuuuuuuuuug','vuttttuuuuuW','vuuuuuuuuuut','ssssssssssss'])
-for n,c in(('rosso','R'),('verde','g')):I_('laser_'+n,['...bbbb......','...ccca......','bbbbbbbbbbbb.','beeeeeeeeec'+c+c,'ccccccccccc'+c+c,'aaaaaaaaaaaa.'])
-I_('torch_1',['..bbbbb.......','..cccca....bb.','bbbbbbbbbbbccW','beeeeeeeeebccW','ccccccccccccaW','aaaaaaaaaaaaaW','...........aa.'])
-I_('torch_2',['..bbbbb.......','..cccca.......','bKbbbbbbKbKbcW','eKeeeeeeKeKecW','cKccccccKcKccW','aKaaaaaaKaKaa.'])
+for n,c in(('rosso','R'),('verde','g')):I_('laser_'+n,['...bbbb......','...ccca......','bbbbbbbbbbbb.','bbbbbbbbbbc'+c+c,'ccccccccccc'+c+c,'aaaaaaaaaaaa.'])
+I_('torch_1',['..bbbbb.......','..cccca....bb.','bbbbbbbbbbbccW','bbbbbbbbbbbccW','ccccccccccccaW','aaaaaaaaaaaaaW','...........aa.'])
+I_('torch_2',['..bbbbb.......','..cccca.......','bKbbbbbbKbKbcW','bKbbbbbbKbKbcW','cKccccccKcKccW','aKaaaaaaKaKaa.'])
 # sights and scopes -----------------------------------------------------
 I_('ak74_sight_1',['..bb..','..ca..','.bcca.','bcccca','aaaaaa'])
 I_('ar15_iron_sight',['..bb..','.bKKb.','.cbbc.','..ca..','.bcca.','bcccca','aaaaaa'])
 I_('ash12_sight',['bb...................bb','bcbbbbbbbbbbbbbbbbbbbca','cccccccccccccccccccccca','aca.................aca','aaa.................aaa'])
-I_('aug_scope',scope(27,6,12,6,4,feet=(8,17)));I_('fn2000_scope',['....bbbbbbbbbbbbbbbb.....','..bbeeeeeeeeeeeeeeeebb...','.bcccccccccccccccccccccG.','bccccccccccccccccccccccG.','aacccccccccccccccccccaa..','..bccca.........bccca....','..aaaaa.........aaaaa....'])
-I_('scope_bravo',['.........bbbb..........','.........caac..........','....bbbbbbbbbbbbb......','bbbbeeeeeeeeeeeeebbb...','GccccccccccccccccccccbG','GccccccccccccccccccccGG','GcccccccccccccccccccccG','aacccccccccccccccccca..','...abcbcbcbcbcbcbca....','...aaaaaaaaaaaaaaaa....'])
-I_('scope_elcan',['........bbbb...........','........caac...........','bbbbbbbbbbbbbbbbbbbbbbb','GeeeeeeecccccceeeeeeeeG','GcccccccccccccccccccccG','GcccccccccccccccccccccG','GcccccccccccccccccccccG','aaaaccccccccccccccaaaaa','....bccca....bccca.....','....aaaaaaaaaaaaaa.....'])
-I_('scope_eotech_1',['....bbbbbbbbb......','...bcccccccccb.....','...bc.......Rb.....','...bc.......Rb.....','...bc.......Rb.....','...bc.......cb.....','bbbbccccccccccbbbb.','beeeeeeeccccccccccb','cchhchcccccKKcKKcca','ccccccccccccccccccc','aaaaaaaaaaaaaaaaaaa','..bca........bca...','..aaa........aaa...'])
+I_('aug_scope',scope(27,6,12,6,4,feet=(8,17)));I_('fn2000_scope',['....bbbbbbbbbbbbbbbb.....','..bbbbbbbbbbbbbbbbbbbb...','.bcccccccccccccccccccccG.','bccccccccccccccccccccccG.','aacccccccccccccccccccaa..','..bccca.........bccca....','..aaaaa.........aaaaa....'])
+I_('scope_bravo',['.........bbbb..........','.........caac..........','....bbbbbbbbbbbbb......','bbbbbbbbbbbbbbbbbbbb...','GccccccccccccccccccccbG','GccccccccccccccccccccGG','GcccccccccccccccccccccG','aacccccccccccccccccca..','...abcbcbcbcbcbcbca....','...aaaaaaaaaaaaaaaa....'])
+I_('scope_elcan',['........bbbb...........','........caac...........','bbbbbbbbbbbbbbbbbbbbbbb','GbbbbbbbccccccbbbbbbbbG','GcccccccccccccccccccccG','GcccccccccccccccccccccG','GcccccccccccccccccccccG','aaaaccccccccccccccaaaaa','....bccca....bccca.....','....aaaaaaaaaaaaaa.....'])
+I_('scope_eotech_1',['....bbbbbbbbb......','...bcccccccccb.....','...bc.......Rb.....','...bc.......Rb.....','...bc.......Rb.....','...bc.......cb.....','bbbbccccccccccbbbb.','bbbbbbbbccccccccccb','ccKKcKcccccKKcKKcca','ccccccccccccccccccc','aaaaaaaaaaaaaaaaaaa','..bca........bca...','..aaa........aaa...'])
 I_('scope_holosun',['..bbbbbbbb..','.bccccccccb.','.b.......Rb.','.b.......Rb.','.b.......Rb.','bbccccccccbb','bccKccccKcca','cccccccccccc','aaaaaaaaaaaa'])
-I_('scope_kobra',['...........bbbb...','..........bc..Rb..','..........bc..Rb..','..........bc..Rb..','bbbbbbbbbbbcccccb.','beeeeeeecccccccccb','ccKKccccccccccccca','cccccccccccccccaa.','..bcca....bcca....','..aaaa....aaaa....'])
+I_('scope_kobra',['...........bbbb...','..........bc..Rb..','..........bc..Rb..','..........bc..Rb..','bbbbbbbbbbbcccccb.','bbbbbbbbcccccccccb','ccKKccccccccKKccca','cccccccccccccccaa.','..bcca....bcca....','..aaaa....aaaa....'])
 I_('scope_microdot',['...bbbbb...','..bcccccb..','.Gc...cRb..','.Gc...cRb..','bbcccccccb.','cccccccccca','aaaaaaaaaaa'])
-I_('scope_mrs',['...........bbbbb..','..........bc...Rb.','..........bc...Rb.','..........bc...Rb.','..........bc...cb.','bbbbbbbbbbbccccccb','beeeeecccccccccccc','ccccccccccccccccca','..bcccccccccccca..','..aaaaaaaaaaaaaa..'])
+I_('scope_mrs',['...........bbbbb..','..........bc...Rb.','..........bc...Rb.','..........bc...Rb.','..........bc...cb.','bbbbbbbbbbbccccccb','bbbbbbcccccccccccc','ccccccccccccccccca','..bcccccccccccca..','..aaaaaaaaaaaaaa..'])
 I_('scope_leupold',scope(39,6,17,10,7,feet=(11,24)));I_('scope_lpvo',scope(28,6,13,7,6,feet=(7,18)));I_('scope_spec',scope(26,6,11,6,5,'y',feet=(6,17),back='y'));I_('scope_vuduu',scope(30,6,13,7,6,'G',feet=(8,19),back='W'))
-I_('scope_pu',['.........bbbb...........','.........caac...........','bbbbb....bbbb......bbbbb','GeeeebbbbbbbbbbbbbbbeeeG','GccccccccccccccccccccccG','aaaaacccccccccccccccaaaa','.....aaabccaaaabccaa....','........bcca...bcca.....','.....bbbbccbbbbbccbbb...','.....cccccccccccccccc...','.....aaaaaaaaaaaaaaaa...'])
-I_('scope_pso',['..........bbbb.............','..........caac.............','KKKKbbbbbbbbbbbbb....bbbbbb','KKKKeeeeeeeeeeeeebbbbeeeeeG','KKKKcccccccccccccccccccccccG'[:27],'KKKKccccccccccccccccccccccG'[:27],'KKKKaaaaaccccccaaaaaaaaaaaa','.........bccccca...........','.........bc..cca...........','........bcc..ccca..........','........bcccccccca.........','........aaaaaaaaaa.........'])
+I_('scope_pu',['.........bbbb...........','.........caac...........','bbbbb....bbbb......bbbbb','GbbbbbbbbbbbbbbbbbbbbbbG','GccccccccccccccccccccccG','aaaaacccccccccccccccaaaa','.....aaabccaaaabccaa....','........bcca...bcca.....','.....bbbbccbbbbbccbbb...','.....cccccccccccccccc...','.....aaaaaaaaaaaaaaaa...'])
+I_('scope_pso',['..........bbbb.............','..........caac.............','KKKKbbbbbbbbbbbbb....bbbbbb','KKKKbbbbbbbbbbbbbbbbbbbbbbG','KKKKcccccccccccccccccccccccG'[:27],'KKKKccccccccccccccccccccccG'[:27],'KKKKaaaaaccccccaaaaaaaaaaaa','.........bccccca...........','.........bc..cca...........','........bcc..ccca..........','........bcccccccca.........','........aaaaaaaaaa.........'])
