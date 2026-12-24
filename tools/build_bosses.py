@@ -4,9 +4,9 @@ Chances and attack numbers are at the top of bosses/init.script. Pictures are dr
 import json, os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'bosses'))
-import art
+import art, nest
 OUT = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Bosses')
-VER = 'v0.12.0'
+VER = 'v0.14.0'
 
 # ---------------- numbers to tune ----------------
 # Health is before the game's own difficulty and co-op bonus. A normal Big has 500 health and 40 bite damage in this mod.
@@ -42,6 +42,9 @@ CHEST = {
  'zso_drop_juggernaut': chest('Juggernaut','s_bandit_scrap_2_dead',8,13,[('bandage_military',0),('ammo_762x54R_snb','uncommon'),('medikit_1','uncommon'),('repair_armor_1_high','rare'),('repair_weapon2_high','rare'),('injector4','epic')],(50,18,5,0),True),
  'zso_drop_warden': chest('The Warden','s_hunter_heavy_dead',16,24,[('bandage_military',0),('medikit_1','uncommon'),('ammo_762x54R_snb','uncommon'),('mre','uncommon'),('repair_armor_1_high','uncommon'),('med_wound_1','rare'),('repair_armor_2_high','rare'),('repair_weapon3_high','rare'),('repair_weapon3_low','epic'),('injector7','epic'),('repair_armor_2_low','legendary'),('injector4','legendary')],(50,22,15,5),True),
 }
+CHEST['zso_nest_victim'] = chest('Silk-wrapped body','s_pg1_dead',3,6,[('bandage',0),('spider_web',0),('water_bottle',0),('ammo_9x18',0),('ammo_762x39',0),('medikit_1','uncommon'),('injector1','uncommon'),('repair_weapon2_low','rare'),('repair_armor_1_low','rare')],(35,12,0,0))
+# A name that starts with "zso_vault" gets the better odds of the Tiers folder.
+CHEST['zso_vault_nest'] = chest('Silk-wrapped pack','s_chest_bag',3,4,[('as_val',0),('vintar_bc',0),('armor_un_2',0),('backpack14',0),('svd','uncommon'),('armor_m_3','uncommon'),('injector4','uncommon'),('scar_h_1','rare'),('sr3mp','rare'),('armor_loner_3','rare'),('injector7','rare'),('armor_horizon','epic'),('fn2000','epic')],(45,22,7,0))
 # picture: frame width, height, and the point that stands on the enemy's position; hit area as left, top, right, bottom
 SIZE = {'behemoth':(104,72,46,52,(14,20,84,67)), 'brute':(76,56,30,36,(12,9,48,51)), 'brood':(104,60,44,42,(8,10,82,55)),
         'jugg':(28,28,13,20,(6,7,20,27)), 'warden':(28,28,13,20,(6,5,20,27)), 'wardenb':(28,28,13,20,None)}
@@ -78,8 +81,12 @@ for kind, (npc, game) in IDS.items():
     for pose, base in game.items(): skins.append(f'_skin("{npc}","{base}","zso_{kind}_{pose}")')
     bodies.append(f'_body("{npc}","zso_{kind}_dead","zso_{kind}_mask")')
 
+nests = nest.pictures()
+for name, (pic, ox, oy) in nests.items(): sprite('nest_'+name, [pic], ox, oy)
+
 s = open(os.path.join(HERE, 'bosses', 'init.script'), encoding='utf-8').read()
 s = s.replace('@@SPRITES@@', '\n'.join(load)).replace('@@SKINS@@', '\n'.join(skins)).replace('@@BODIES@@', '\n'.join(bodies))
+s = s.replace('@@NEST@@', '\n'.join(f'_nest("{n}")' for n in nests)).replace('@@PLAN@@', ',\n'.join(f'    ["{n}",{x},{y}]' for n, x, y in nest.PLAN+nest.SIGNS))
 for k in ('brute','behemoth','broodmother'): s = s.replace(f'@@HP_{k.upper()}@@', str(NPC['zso_'+k]['hp']))
 assert '@@' not in s and max(map(len, s.split('\n'))) < 4000
 write(os.path.join(OUT, 'init.script'), s)

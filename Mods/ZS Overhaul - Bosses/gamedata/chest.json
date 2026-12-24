@@ -213,6 +213,125 @@
       "sound_type": "body",
       "special_items": [],
       "sprite": "s_hunter_heavy_dead"
+    },
+    "zso_nest_victim": {
+      "always_seen": false,
+      "chance_uncommon": 35,
+      "chance_rare": 12,
+      "chance_epic": 0,
+      "chance_legendary": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_min": 3,
+      "item_max": 6,
+      "items": [
+        {
+          "item": "bandage"
+        },
+        {
+          "item": "spider_web"
+        },
+        {
+          "item": "water_bottle"
+        },
+        {
+          "item": "ammo_9x18"
+        },
+        {
+          "item": "ammo_762x39"
+        },
+        {
+          "item": "medikit_1",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "injector1",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "repair_weapon2_low",
+          "rarity": "rare"
+        },
+        {
+          "item": "repair_armor_1_low",
+          "rarity": "rare"
+        }
+      ],
+      "max_durability": false,
+      "name": "Silk-wrapped body",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_pg1_dead"
+    },
+    "zso_vault_nest": {
+      "always_seen": false,
+      "chance_uncommon": 45,
+      "chance_rare": 22,
+      "chance_epic": 7,
+      "chance_legendary": 0,
+      "decay_items": false,
+      "destroy_when_empty": false,
+      "from_enemy": true,
+      "is_drop": false,
+      "item_min": 3,
+      "item_max": 4,
+      "items": [
+        {
+          "item": "as_val"
+        },
+        {
+          "item": "vintar_bc"
+        },
+        {
+          "item": "armor_un_2"
+        },
+        {
+          "item": "backpack14"
+        },
+        {
+          "item": "svd",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "armor_m_3",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "injector4",
+          "rarity": "uncommon"
+        },
+        {
+          "item": "scar_h_1",
+          "rarity": "rare"
+        },
+        {
+          "item": "sr3mp",
+          "rarity": "rare"
+        },
+        {
+          "item": "armor_loner_3",
+          "rarity": "rare"
+        },
+        {
+          "item": "injector7",
+          "rarity": "rare"
+        },
+        {
+          "item": "armor_horizon",
+          "rarity": "epic"
+        },
+        {
+          "item": "fn2000",
+          "rarity": "epic"
+        }
+      ],
+      "max_durability": false,
+      "name": "Silk-wrapped pack",
+      "sound_type": "meat",
+      "special_items": [],
+      "sprite": "s_chest_bag"
     }
   }
 }
