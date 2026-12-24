@@ -1,0 +1,1247 @@
+-- ZS Overhaul: Last Train
+-- A freight yard around the train stop. Call the night train from the station phone and the clock starts: loot the
+-- sealed wagons, power up the locked depot, and be on the train before it leaves with a radiation storm on its heels.
+-- The normal exits stay open all the time, but they are far away and guarded.
+-- Written by tools/build_last_train.py, which puts the depot's plan in.
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+-- No "let" for these: event functions can only see mod variables.
+-- ---------------- safe to change ----------------
+-- the maps with the freight yard. Others: MAP_forest, MAP_makeshift_camp, MAP_swamp
+zsl_maps = [MAP_industrial_area]
+-- seconds after the call: warning horn, train arrives, train leaves
+zsl_horn = 240
+zsl_arrive = 300
+zsl_leave = 420
+-- the storm needs about a minute to build up, so it starts this many seconds before the train leaves
+zsl_storm = 60
+-- seconds after the call at which ghouls come, and how many (two more for every extra player)
+zsl_waves = [[240,4],[330,5],[390,6]]
+-- seconds the depot keeps power after you let go of the switch in the signal box
+zsl_power_time = 45
+-- darkness outside and in the depot, 0 to 1
+zsl_dark = 0.75
+zsl_dark_depot = 0.55
+-- how many bandits hold each far gate
+zsl_gate_guards = 3
+-- ------------------------------------------------
+
+zsl_w = 40
+zsl_h = 18
+-- all of these are in tiles from the depot's corner
+zsl_ladder = [3,13]
+zsl_lamps = [[5,6],[25,6],[34,6],[9,13],[25,13],[34,13]]
+zsl_people = [
+    ["zso_warden_guard","bandit_veteran",[[31,7]]],
+    ["zso_bandit_breacher","bandit_expert",[[26,9]]],
+    ["zso_bandit_marksman","bandit_expert",[[34,11]]]
+]
+-- containers: id, x, y
+zsl_chests = [
+    ["weapon_box_ammo_2",37,10],
+    ["medication",15,15],
+    ["weapon_box_rare",33,4],
+    ["weapon_box_legendary",29,4],
+    ["zso_vault_train",24,4]
+]
+-- furniture: picture, left, bottom, width
+zsl_props = [
+    ["locker",2,5,1],
+    ["locker",3,5,1],
+    ["barrel",6,5,1],
+    ["ammo",12,5,2],
+    ["barrel",36,5,1],
+    ["barrel",12,7,1],
+    ["crate",4,9,1],
+    ["crate",5,9,1],
+    ["sandbags",24,9,3],
+    ["sandbags",34,9,3],
+    ["ammo",8,10,2],
+    ["crate",37,10,1],
+    ["barrel",11,12,1],
+    ["crate",37,12,1],
+    ["crate",25,13,1],
+    ["crate",26,13,1],
+    ["barrel",30,14,1],
+    ["barrel",2,16,1],
+    ["crate",7,16,1],
+    ["crate",8,16,1],
+    ["locker",12,16,1],
+    ["desk",23,16,2],
+    ["ammo",29,16,2],
+    ["rack",34,16,1],
+    ["barrel",36,16,1]
+]
+-- the walls as rectangles: left, top, right, bottom
+zsl_walls = [
+    [0,0,40,4],[0,4,2,18],[16,4,22,9],[38,4,40,18],[16,12,22,18],[2,16,16,18],[22,16,38,18]
+]
+-- pictures from the game's own bunker: floor, wall face, wall top
+zsl_floor = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0,0,0,0,0,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,842,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+]
+zsl_face = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,0,0,0,0,0,0,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,1912,0,0],
+    [0,0,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,0,0,0,0,0,0,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,1944,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1911,1912,1912,1912,1912,1913,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1943,1944,1944,1944,1944,1945,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+]
+zsl_top = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,1152,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1153,0,0,0,0,1152,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1880,1153,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1879,1880,1880,1880,1880,1881,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,992,993,993,993,993,994,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0,0,0,0,1026,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1024,0],
+    [0,1184,993,993,993,993,993,993,993,993,993,993,993,993,993,993,1185,0,0,0,0,1184,993,993,993,993,993,993,993,993,993,993,993,993,993,993,993,993,1185,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+]
+-- what is in the wagons
+zsl_wagon_loot = ["weapon_box_common","medication","weapon_box_ammo_2","electronic_box","attachment","weapon_box_common"]
+
+zsl_pictures = {}
+let _pic = func(_id,_x,_y) {
+    SpriteLoad("zsl_" + _id,"sprites/" + _id + ".png",1,false,_x,_y)
+    StructSet(zsl_pictures,_id,SpriteGet("zsl_" + _id))
+}
+_pic("wagon0",36,46)
+_pic("wagon1",36,46)
+_pic("wagon2",36,46)
+_pic("signal",24,62)
+_pic("depot",56,76)
+_pic("depot_open",56,76)
+_pic("phone",8,34)
+_pic("ladder",12,12)
+_pic("ammo",0,24)
+_pic("desk",0,28)
+_pic("locker",0,34)
+_pic("rack",0,36)
+_pic("sandbags",0,22)
+_pic("barrel",0,24)
+_pic("crate",0,24)
+SoundLoad("zsl_horn_sound","sounds/horn.ogg")
+
+-- The Tiers part gives everything in a container named "zso_vault..." better odds.
+-- The picture must be the game's own: co-op sends it as a number.
+if ( ChestExists("zso_vault_train") == false ) {
+    ChestCreate("zso_vault_train")
+    ChestSetName("zso_vault_train","Depot strongbox")
+    ChestSetSprite("zso_vault_train","s_chest_weapon_box_legendary")
+    ChestSetItemCount("zso_vault_train",2,3)
+    ChestSetItemDropChance("zso_vault_train",45,30,0,5)
+}
+let _fill = func(_items) {
+    let _n = 0
+    while ( _n < ArrayLength(_items) ) {
+        if ( ItemExists(_items[_n][0]) ) {
+            ChestAddItem("zso_vault_train",_items[_n][0],_items[_n][1])
+        }
+        _n += 1
+    }
+}
+_fill([
+    ["ak_12","common"],["m4a1","common"],["scar_l","common"],["as_val","common"],["rpk","common"],["armor_m_2","common"],["backpack6","common"],
+    ["g36","uncommon"],["aug","uncommon"],["svd","uncommon"],["ak_15","uncommon"],["armor_m_3","uncommon"],["backpack5","uncommon"],
+    ["scar_h_1","rare"],["sr_25","rare"],["sr3mp","rare"],["armor_loner_3","rare"],["backpack11","rare"],
+    ["pkm","epic"],["fn2000","epic"]
+])
+
+-- ---------------- state ----------------
+zsl_timer = -1
+zsl_checked = false
+zsl_reset = func() {
+    zsl_ready = false
+    zsl_x = 0
+    zsl_y = 0
+    zsl_code = 0
+    zsl_door = undefined
+    zsl_box = undefined
+    zsl_exit = undefined
+    zsl_gates = []
+    zsl_deep = 0
+    zsl_home_x = 0
+    zsl_home_y = 0
+    -- where the host has put things
+    zsl_yard = undefined
+    zsl_ground = []
+    zsl_busy = []
+    zsl_placed = false
+    zsl_outside = false
+    zsl_told = false
+    zsl_lost = 0
+    -- the run
+    zsl_called = false
+    zsl_clock = 0
+    zsl_said = 0
+    zsl_wave = 0
+    zsl_power = 0
+    zsl_opened = false
+    zsl_night = false
+    zsl_marks = []
+    zsl_pack = []
+    -- the train: 0 away, 1 coming in, 2 standing, 3 gone
+    zsl_train = 0
+    zsl_board = false
+    zsl_step_x = 0
+}
+zsl_reset()
+
+-- The game hands out references; this gets the thing itself, so its values can be read and changed.
+zsl_self = func(_ref) {
+    if ( _ref == undefined or _ref == -1 ) {
+        return undefined
+    }
+    let _found = ObjectGetAllInstances(_ref)
+    if ( ArrayLength(_found) > 0 ) {
+        return _found[0]
+    }
+    return undefined
+}
+zsl_get = func(_name) {
+    return zsl_self(GetInstanceOfObject(_name))
+}
+zsl_inside = func(_px,_py) {
+    return zsl_ready and _px > zsl_x and _py > zsl_y and _px < zsl_x + zsl_w * 16 and _py < zsl_y + zsl_h * 16
+}
+
+-- ---------------- the depot's inside ----------------
+-- Tile 32 is the black nothing between the game's own underground rooms. The margin keeps clear of Object 12.
+zsl_empty = func(_cx,_cy) {
+    let _row = -20
+    while ( _row < zsl_h + 20 ) {
+        let _col = -24
+        while ( _col < zsl_w + 24 ) {
+            let _tile = TileGet("indoor_floor",(_cx + _col) * 16 + 8,(_cy + _row) * 16 + 8)
+            if ( _tile != 32 and _tile != -1 ) {
+                return false
+            }
+            _col += 2
+        }
+        _row += 2
+    }
+    return true
+}
+-- The game fills its underground from the top left and Object 12 sits at the bottom right, so this looks at the bottom left.
+zsl_find_room = func(_map) {
+    let _up = 0
+    while ( _up < 7 ) {
+        let _left = 0
+        while ( _left < 6 ) {
+            let _cx = 17 + _left * 36
+            let _cy = _map.g_indoor_h - zsl_h - 17 - _up * 26
+            if ( _cx + zsl_w + 17 < _map.g_indoor_w and _cy > _map.g_indoor_h - 283 ) {
+                if ( zsl_empty(_cx,_cy) ) {
+                    zsl_x = _cx * 16
+                    zsl_y = _cy * 16
+                    return true
+                }
+            }
+            _left += 1
+        }
+        _up += 1
+    }
+    return false
+}
+zsl_paint = func(_layer,_tiles) {
+    let _row = 0
+    while ( _row < zsl_h ) {
+        let _line = _tiles[_row]
+        let _col = 0
+        while ( _col < zsl_w ) {
+            if ( _line[_col] != 0 ) {
+                TileSet(_layer,zsl_x + _col * 16 + 8,zsl_y + _row * 16 + 8,_line[_col])
+            }
+            _col += 1
+        }
+        _row += 1
+    }
+}
+zsl_solid = func(_r) {
+    SolidAdd(zsl_x + _r[0] * 16,zsl_y + _r[1] * 16,zsl_x + _r[2] * 16,zsl_y + _r[3] * 16)
+}
+zsl_kind = func(_names) {
+    let _n = 0
+    while ( _n < ArrayLength(_names) ) {
+        let _one = zsl_get(_names[_n])
+        if ( _one != undefined ) {
+            return _one.object_index
+        }
+        _n += 1
+    }
+    return undefined
+}
+-- One number that is the same on both computers in one raid, and another one in the next raid.
+zsl_make_code = func(_map) {
+    let _code = (zsl_x + zsl_y * 7 + _map.train_stop_x * 313 + _map.train_stop_y * 1709) % 99991
+    let _n = 0
+    while ( _n < ArrayLength(zsl_gates) ) {
+        _code = (_code * 31 + Floor(zsl_gates[_n][0]) + Floor(zsl_gates[_n][1]) * 3) % 99991
+        _n += 1
+    }
+    let _row = 0
+    while ( _row < 60 ) {
+        let _col = 0
+        while ( _col < 30 ) {
+            _code = (_code * 31 + 40 + TileGet("indoor_floor",_col * 48 + 8,(_map.g_indoor_h - 300 + _row) * 16 + 8)) % 99991
+            _col += 1
+        }
+        _row += 3
+    }
+    return _code + 1
+}
+zsl_build = func(_map) {
+    -- The kinds of door, container and exit the game itself uses. They have to be looked up while all of them are awake.
+    zsl_exit = zsl_kind(["obj_extraction_point"])
+    zsl_door = zsl_kind(["obj_indoor"])
+    zsl_box = zsl_kind(["obj_chest_tool_box","obj_chest_wood_box","obj_chest_cabinet","obj_chest_bag"])
+    if ( zsl_exit == undefined or zsl_box == undefined ) {
+        ShowDebugMessage("[ZS Overhaul] last train: no exit or container to copy on this map")
+        return
+    }
+    let _gates = ObjectGetAllInstances(zsl_exit)
+    let _n = 0
+    while ( _n < ArrayLength(_gates) ) {
+        ArrayPush(zsl_gates,[_gates[_n].x,_gates[_n].y])
+        _n += 1
+    }
+    -- The yard keeps clear of exits and of the doors of buildings.
+    if ( zsl_door != undefined ) {
+        let _doors = ObjectGetAllInstances(zsl_door)
+        _n = 0
+        while ( _n < ArrayLength(_doors) ) {
+            if ( _doors[_n].y < _map.map_height and PointDistance(_doors[_n].x,_doors[_n].y,_map.train_stop_x * 96,_map.train_stop_y * 96) < 1500 ) {
+                ArrayPush(zsl_busy,[_doors[_n].x + 8,_doors[_n].y + 8])
+            }
+            _n += 1
+        }
+    }
+    _n = 0
+    while ( _n < ArrayLength(zsl_gates) ) {
+        ArrayPush(zsl_busy,zsl_gates[_n])
+        _n += 1
+    }
+    if ( zsl_find_room(_map) == false ) {
+        ShowDebugMessage("[ZS Overhaul] last train: no free space for the depot")
+        return
+    }
+    zsl_code = zsl_make_code(_map)
+    zsl_deep = _map.map_height
+    zsl_home_x = _map.train_stop_x * 96 + 48
+    zsl_home_y = _map.train_stop_y * 96 + 48
+    zsl_paint("indoor_floor",zsl_floor)
+    zsl_paint("indoor_wall_below",zsl_face)
+    zsl_paint("indoor_wall_above",zsl_top)
+    _n = 0
+    while ( _n < ArrayLength(zsl_walls) ) {
+        zsl_solid(zsl_walls[_n])
+        _n += 1
+    }
+    _n = 0
+    while ( _n < ArrayLength(zsl_props) ) {
+        let _p = zsl_props[_n]
+        zsl_solid([_p[1],_p[2] - 1,_p[1] + _p[3],_p[2]])
+        _n += 1
+    }
+    zsl_ready = true
+}
+
+-- The game works out where enemies can walk once, right after step 16 of making a map. The player already exists
+-- then, and this runs every frame, so the depot is there in time. Later the same script moves the train.
+ObjectAddScript("obj_player","step_normal_event",func(_player) {
+    if ( zsl_checked == false ) {
+        let _map = zsl_get("obj_map_generator")
+        if ( _map != undefined ) {
+            if ( _map.state >= 16 ) {
+                zsl_checked = true
+                if ( _map.state == 16 and ArrayContains(zsl_maps,_map.area) ) {
+                    zsl_build(_map)
+                }
+            }
+        }
+    }
+    if ( zsl_train == 1 ) {
+        zsl_roll_in()
+    }
+})
+EventAssignFunction("player_spawn",func() {
+    zsl_cleanup()
+    zsl_reset()
+    zsl_checked = false
+})
+
+-- ---------------- the yard: the host picks the places ----------------
+zsl_open_area = func(_x,_y,_left,_up,_right,_down) {
+    let _dy = _up
+    while ( _dy <= _down ) {
+        let _dx = _left
+        while ( _dx <= _right ) {
+            if ( CollisionWalkable(_x + _dx,_y + _dy) == false ) {
+                return false
+            }
+            _dx += 16
+        }
+        _dy += 16
+    }
+    return true
+}
+-- Walks outward from the train in steps of 32 pixels, so everything is in a place you can get to.
+zsl_survey = func() {
+    let _seen = {}
+    let _edge = []
+    let _round = 0
+    while ( _round < 9 and ArrayLength(_edge) == 0 ) {
+        let _side = -9
+        while ( _side <= 9 ) {
+            let _x = zsl_home_x + _side * 32
+            let _y = zsl_home_y + 24 + _round * 32
+            if ( ArrayLength(_edge) == 0 and zsl_open_area(_x,_y,-16,-16,16,16) ) {
+                ArrayPush(_edge,[_x,_y])
+                ArrayPush(zsl_ground,[_x,_y,0])
+                StructSet(_seen,String(_x) + "_" + String(_y),1)
+            }
+            _side += 1
+        }
+        _round += 1
+    }
+    _round = 1
+    while ( _round <= 42 and ArrayLength(_edge) > 0 ) {
+        let _next = []
+        let _n = 0
+        while ( _n < ArrayLength(_edge) ) {
+            let _way = 0
+            while ( _way < 4 ) {
+                let _x = _edge[_n][0]
+                let _y = _edge[_n][1]
+                if ( _way == 0 ) { _x += 32 }
+                if ( _way == 1 ) { _x -= 32 }
+                if ( _way == 2 ) { _y += 32 }
+                if ( _way == 3 ) { _y -= 32 }
+                let _key = String(_x) + "_" + String(_y)
+                if ( StructExists(_seen,_key) == false ) {
+                    StructSet(_seen,_key,1)
+                    if ( CollisionWalkable(_x,_y) ) {
+                        ArrayPush(_next,[_x,_y])
+                        ArrayPush(zsl_ground,[_x,_y,_round])
+                    }
+                }
+                _way += 1
+            }
+            _n += 1
+        }
+        _edge = _next
+        _round += 1
+    }
+}
+-- A random place between two walking distances with room for a building of this many pixels to each side, clear of the
+-- track and of what is already there. Buildings stand on the spot, so the way in is just below it.
+zsl_choose = func(_near,_far,_wide,_tall,_taken,_apart) {
+    let _good = []
+    let _n = 0
+    while ( _n < ArrayLength(zsl_ground) ) {
+        let _g = zsl_ground[_n]
+        if ( _g[2] >= _near and _g[2] <= _far ) {
+            ArrayPush(_good,_g)
+        }
+        _n += 1
+    }
+    let _try = 0
+    while ( _try < 250 and ArrayLength(_good) > 0 ) {
+        let _g = _good[Floor(Random(ArrayLength(_good) - 0.01))]
+        let _ok = _g[1] - _tall > zsl_home_y + 24 or _g[1] + 40 < zsl_home_y - 40
+        let _k = 0
+        while ( _k < ArrayLength(_taken) and _ok ) {
+            if ( PointDistance(_g[0],_g[1],_taken[_k][0],_taken[_k][1]) < _apart ) {
+                _ok = false
+            }
+            _k += 1
+        }
+        _k = 0
+        while ( _k < ArrayLength(zsl_busy) and _ok ) {
+            if ( PointDistance(_g[0],_g[1],zsl_busy[_k][0],zsl_busy[_k][1]) < _wide + 48 ) {
+                _ok = false
+            }
+            _k += 1
+        }
+        if ( _ok ) {
+            if ( zsl_open_area(_g[0],_g[1],0 - _wide,0 - _tall,_wide,32) ) {
+                return [_g[0],_g[1]]
+            }
+        }
+        _try += 1
+    }
+    return undefined
+}
+-- The hatches of Object 12 and of the test room. The test room's comes later, but always close below the train.
+zsl_hatches = func() {
+    ArrayPush(zsl_busy,[zsl_home_x - 40,zsl_home_y + 104])
+    let _one = zsl_get("zsk_thing")
+    if ( _one == undefined ) {
+        return
+    }
+    let _all = ObjectGetAllInstances(_one.object_index)
+    let _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        if ( _all[_n].y < zsl_deep ) {
+            ArrayPush(zsl_busy,[_all[_n].x,_all[_n].y])
+        }
+        _n += 1
+    }
+}
+zsl_plan_yard = func() {
+    zsl_survey()
+    zsl_hatches()
+    let _taken = [[zsl_home_x,zsl_home_y]]
+    let _phone = zsl_choose(1,7,16,16,[],0)
+    if ( _phone == undefined ) {
+        return undefined
+    }
+    ArrayPush(_taken,_phone)
+    -- the depot is the biggest, so it goes first
+    let _depot = zsl_choose(20,42,64,64,_taken,160)
+    if ( _depot == undefined ) {
+        _depot = zsl_choose(8,42,64,64,_taken,110)
+    }
+    let _signal = undefined
+    if ( _depot != undefined ) {
+        ArrayPush(_taken,_depot)
+        _signal = zsl_choose(8,24,32,48,_taken,260)
+        if ( _signal == undefined ) {
+            _signal = zsl_choose(3,42,32,48,_taken,130)
+        }
+        if ( _signal != undefined ) {
+            ArrayPush(_taken,_signal)
+        }
+    }
+    let _wagons = []
+    let _n = 0
+    while ( _n < ArrayLength(zsl_wagon_loot) ) {
+        let _w = zsl_choose(4,30,48,48,_taken,120)
+        if ( _w != undefined ) {
+            ArrayPush(_wagons,_w)
+            ArrayPush(_taken,_w)
+        }
+        _n += 1
+    }
+    -- At least two exits besides the train. The game makes two, but now and then finds room for only one.
+    let _more = []
+    if ( ArrayLength(zsl_gates) < 2 ) {
+        let _best = undefined
+        let _best_far = 0
+        _n = 0
+        while ( _n < ArrayLength(zsl_ground) ) {
+            let _g = zsl_ground[_n]
+            let _far = _g[2] * 32
+            if ( ArrayLength(zsl_gates) > 0 ) {
+                _far += PointDistance(_g[0],_g[1],zsl_gates[0][0],zsl_gates[0][1])
+            }
+            if ( _far > _best_far ) {
+                _best_far = _far
+                _best = [_g[0],_g[1]]
+            }
+            _n += 1
+        }
+        if ( _best != undefined ) {
+            ArrayPush(_more,_best)
+        }
+    }
+    let _yard = {}
+    _yard.phone = _phone
+    _yard.has_depot = _depot != undefined and _signal != undefined
+    if ( _yard.has_depot ) {
+        _yard.depot = _depot
+        _yard.signal = _signal
+    }
+    _yard.wagons = _wagons
+    _yard.more = _more
+    return _yard
+}
+
+-- ---------------- things to look at ----------------
+ObjectCreate("zsl_thing")
+ObjectSetScript("zsl_thing","draw_normal_event",func(_thing) {
+    let _t = zsl_self(_thing)
+    if ( _t != undefined and zsl_ready ) {
+        let _name = _t.zsl_name
+        if ( _name == "depot" and zsl_opened ) {
+            _name = "depot_open"
+        }
+        DrawSpriteExt(StructGet(zsl_pictures,_name),0,_t.x,_t.y,1,1,0,16777215,1)
+    }
+})
+zsl_show = func(_name,_x,_y,_depth) {
+    let _t = zsl_self(ObjectSpawn("zsl_thing",_x,_y))
+    if ( _t != undefined ) {
+        _t.zsl_name = _name
+        _t.depth = _depth
+    }
+}
+zsl_furnish = func() {
+    let _n = 0
+    while ( _n < ArrayLength(zsl_props) ) {
+        let _p = zsl_props[_n]
+        zsl_show(_p[0],zsl_x + _p[1] * 16,zsl_y + _p[2] * 16,0 - zsl_y - _p[2] * 16)
+        _n += 1
+    }
+    zsl_show("ladder",zsl_x + zsl_ladder[0] * 16 + 8,zsl_y + zsl_ladder[1] * 16 + 8,90)
+    _n = 0
+    while ( _n < ArrayLength(zsl_lamps) ) {
+        LightAdd(zsl_x + zsl_lamps[_n][0] * 16 + 8,zsl_y + zsl_lamps[_n][1] * 16 + 8,"general")
+        _n += 1
+    }
+}
+-- Every computer: puts the yard where the host said.
+zsl_place = func() {
+    zsl_placed = true
+    let _y = zsl_yard
+    zsl_show("phone",_y.phone[0],_y.phone[1],0 - _y.phone[1])
+    LightAdd(_y.phone[0],_y.phone[1] - 10,"general")
+    InteractableAdd("zsl_phone",_y.phone[0],_y.phone[1] + 8,30,"Call the night train (starts Last Train)",func(_i,_p) {
+        CoopCallHost("call",zsl_code)
+    })
+    let _n = 0
+    while ( _n < ArrayLength(_y.wagons) ) {
+        let _w = _y.wagons[_n]
+        zsl_show("wagon" + String(_n % 3),_w[0],_w[1],0 - _w[1])
+        SolidAdd(_w[0] - 34,_w[1] - 20,_w[0] + 34,_w[1])
+        _n += 1
+    }
+    if ( _y.has_depot ) {
+        zsl_show("signal",_y.signal[0],_y.signal[1],0 - _y.signal[1])
+        SolidAdd(_y.signal[0] - 20,_y.signal[1] - 26,_y.signal[0] + 14,_y.signal[1])
+        LightAdd(_y.signal[0] - 8,_y.signal[1] - 20,"general")
+        zsl_show("depot",_y.depot[0],_y.depot[1],0 - _y.depot[1])
+        SolidAdd(_y.depot[0] - 56,_y.depot[1] - 36,_y.depot[0] + 56,_y.depot[1])
+        LightAdd(_y.depot[0],_y.depot[1] + 4,"general")
+        InteractableAdd("zsl_signal",_y.signal[0],_y.signal[1] + 8,34,"Switch on the depot's power",func(_i,_p) {
+            CoopCallHost("power",zsl_code)
+        })
+        InteractableAdd("zsl_depot",_y.depot[0],_y.depot[1] + 10,34,"Open the depot (needs power)",func(_i,_p) {
+            zsl_try_depot()
+        })
+    }
+    _n = 0
+    while ( _n < ArrayLength(_y.more) ) {
+        InstanceCreate(_y.more[_n][0] - 8,_y.more[_n][1] - 8,zsl_exit)
+        ArrayPush(zsl_gates,[_y.more[_n][0],_y.more[_n][1]])
+        _n += 1
+    }
+}
+-- Only the host makes containers: the game gives the others copies.
+zsl_put_box = func(_id,_x,_y) {
+    let _box = zsl_self(InstanceCreate(_x,_y,zsl_box))
+    if ( _box != undefined and ChestExists(_id) ) {
+        _box.tipo = _id
+    }
+}
+zsl_stock = func() {
+    let _n = 0
+    while ( _n < ArrayLength(zsl_yard.wagons) ) {
+        zsl_put_box(zsl_wagon_loot[_n],zsl_yard.wagons[_n][0],zsl_yard.wagons[_n][1] + 12)
+        _n += 1
+    }
+    if ( zsl_yard.has_depot ) {
+        _n = 0
+        while ( _n < ArrayLength(zsl_chests) ) {
+            zsl_put_box(zsl_chests[_n][0],zsl_x + zsl_chests[_n][1] * 16 + 8,zsl_y + zsl_chests[_n][2] * 16 + 8)
+            _n += 1
+        }
+    }
+}
+-- The wagons are sealed until the train has been called.
+FilterAssignFunction("container_can_open",func(_can,_type,_x,_y) {
+    if ( zsl_placed and zsl_called == false ) {
+        let _n = 0
+        while ( _n < ArrayLength(zsl_yard.wagons) ) {
+            if ( Abs(_x - zsl_yard.wagons[_n][0]) < 3 and Abs(_y - zsl_yard.wagons[_n][1] - 12) < 3 ) {
+                CoopNotice("The wagon is sealed. It unlocks when the night train is called from the phone at the train stop.",5)
+                return false
+            }
+            _n += 1
+        }
+    }
+    return undefined
+})
+
+EventAssignFunction("map_generated",func(_area,_generator,_owner) {
+    if ( zsl_ready ) {
+        if ( _owner ) {
+            CoopStateSet("raid",0)
+            zsl_yard = zsl_plan_yard()
+            if ( zsl_yard == undefined ) {
+                ShowDebugMessage("[ZS Overhaul] last train: no open ground at the train stop")
+                zsl_ready = false
+                return
+            }
+            CoopStateSet("called",0)
+            CoopStateSet("clock",0)
+            CoopStateSet("power",0)
+            CoopStateSet("depot",0)
+            CoopStateSet("yard",zsl_yard)
+            CoopStateSet("raid",zsl_code)
+            zsl_place()
+            zsl_stock()
+        }
+        zsl_furnish()
+    }
+})
+
+-- ---------------- phone, signal box, depot door ----------------
+-- The host answers these.
+CoopHandleCall("call",func(_slot,_code) {
+    if ( zsl_ready == false or _code != zsl_code or zsl_called ) {
+        return false
+    }
+    CoopStateSet("called",zsl_code)
+    zsl_begin()
+    zsl_guards()
+    return true
+})
+CoopHandleCall("power",func(_slot,_code) {
+    if ( zsl_ready == false or _code != zsl_code or zsl_called == false ) {
+        return false
+    }
+    zsl_power = zsl_power_time
+    CoopStateSet("power",zsl_power)
+    return true
+})
+CoopHandleCall("depot",func(_slot,_code) {
+    if ( zsl_ready == false or _code != zsl_code or zsl_power <= 0 or zsl_opened ) {
+        return false
+    }
+    CoopStateSet("depot",zsl_code)
+    zsl_open_depot()
+    return true
+})
+zsl_try_depot = func() {
+    if ( zsl_called == false ) {
+        CoopNotice("The depot is locked. Nothing here has power until the night train is called.",5)
+        return
+    }
+    if ( zsl_power <= 0 ) {
+        CoopNotice("No power. Throw the switch in the signal box " + zsl_way_to(zsl_yard.depot,zsl_yard.signal) + " of here. It holds for " + String(zsl_power_time) + " seconds, or as long as somebody stays there.",7)
+        return
+    }
+    CoopCallHost("depot",zsl_code)
+}
+
+-- The game's own kind of door: stand on it, press the use key, and you are on the other side.
+zsl_way = func(_id,_x,_y,_to_x,_to_y,_label) {
+    let _made = undefined
+    if ( zsl_door != undefined ) {
+        _made = zsl_self(InstanceCreate(_x - 8,_y - 8,zsl_door))
+    }
+    if ( _made != undefined ) {
+        _made.tele_x = _to_x
+        _made.tele_y = _to_y
+        _made.custom_text = _label
+    } else {
+        if ( _id == "in" ) {
+            InteractableAdd("zsl_in",_x,_y,24,_label,func(_i,_p) {
+                PlayerSetPosition(zsl_x + zsl_ladder[0] * 16 + 8,zsl_y + zsl_ladder[1] * 16 + 8)
+            })
+        } else {
+            InteractableAdd("zsl_out",_x,_y,24,_label,func(_i,_p) {
+                PlayerSetPosition(zsl_yard.depot[0],zsl_yard.depot[1] + 14)
+            })
+        }
+    }
+}
+zsl_open_depot = func() {
+    if ( zsl_opened ) {
+        return
+    }
+    zsl_opened = true
+    InteractableRemove("zsl_depot")
+    InteractableRemove("zsl_signal")
+    let _lx = zsl_x + zsl_ladder[0] * 16 + 8
+    let _ly = zsl_y + zsl_ladder[1] * 16 + 8
+    let _dx = zsl_yard.depot[0]
+    let _dy = zsl_yard.depot[1] + 14
+    zsl_way("in",_dx,_dy,_lx,_ly,"Go down into the depot")
+    zsl_way("out",_lx,_ly,_dx,_dy,"Back up to the yard")
+    CoopNotice("The depot is open. It also keeps the storm out.",5)
+}
+
+-- ---------------- enemies (host only) ----------------
+zsl_players = func() {
+    let _out = []
+    let _slots = CoopGetPlayers()
+    let _n = 0
+    while ( _n < ArrayLength(_slots) ) {
+        let _ref = CoopGetPlayerInstance(_slots[_n])
+        let _p = zsl_self(_ref)
+        if ( _p != undefined ) {
+            ArrayPush(_out,[_ref,_p.x,_p.y])
+        }
+        _n += 1
+    }
+    return _out
+}
+zsl_nearest = func(_x,_y,_players) {
+    let _far = 99999
+    let _k = 0
+    while ( _k < ArrayLength(_players) ) {
+        _far = Min(_far,PointDistance(_x,_y,_players[_k][1],_players[_k][2]))
+        _k += 1
+    }
+    return _far
+}
+zsl_man = func(_id,_else,_x,_y) {
+    if ( NpcExists(_id) == false ) {
+        _id = _else
+    }
+    return NpcSpawn(_id,_x,_y)
+}
+-- They come once the raid runs: anybody made earlier would sleep through it.
+zsl_guards = func() {
+    let _players = zsl_players()
+    let _kinds = [["zso_bandit_breacher","bandit_veteran"],["zso_bandit_marksman","bandit_expert"],["bandit_veteran","bandit_veteran"]]
+    let _g = 0
+    while ( _g < ArrayLength(zsl_gates) ) {
+        let _made = 0
+        let _try = 0
+        while ( _made < zsl_gate_guards and _try < 60 ) {
+            let _x = zsl_gates[_g][0] + Floor(Random(200)) - 100
+            let _y = zsl_gates[_g][1] + Floor(Random(200)) - 100
+            if ( CollisionWalkable(_x,_y) and zsl_nearest(_x,_y,_players) > 340 ) {
+                let _k = _kinds[_made % 3]
+                zsl_man(_k[0],_k[1],_x,_y)
+                _made += 1
+            }
+            _try += 1
+        }
+        _g += 1
+    }
+    if ( zsl_yard.has_depot ) {
+        _g = 0
+        while ( _g < ArrayLength(zsl_people) ) {
+            let _spots = zsl_people[_g][2]
+            let _n = 0
+            while ( _n < ArrayLength(_spots) ) {
+                zsl_man(zsl_people[_g][0],zsl_people[_g][1],zsl_x + _spots[_n][0] * 16 + 8,zsl_y + _spots[_n][1] * 16 + 8)
+                _n += 1
+            }
+            _g += 1
+        }
+    }
+}
+-- Ghouls come out of the dark, on ground you can walk to, just out of everybody's sight. They give up beyond 510 pixels.
+zsl_send_wave = func(_count) {
+    let _players = zsl_outdoors()
+    if ( ArrayLength(_players) == 0 ) {
+        return
+    }
+    _count += (CoopGetPlayerCount() - 1) * 2
+    let _good = []
+    let _n = 0
+    while ( _n < ArrayLength(zsl_ground) ) {
+        let _far = zsl_nearest(zsl_ground[_n][0],zsl_ground[_n][1],_players)
+        if ( _far > 360 and _far < 490 ) {
+            ArrayPush(_good,zsl_ground[_n])
+        }
+        _n += 1
+    }
+    _n = 0
+    while ( _n < _count and ArrayLength(_good) > 0 ) {
+        let _s = _good[Floor(Random(ArrayLength(_good) - 0.01))]
+        let _kind = obj_enemy_ghoul
+        if ( _n % 3 == 2 ) {
+            _kind = obj_enemy_ghoul_2
+        }
+        let _m = zsl_self(InstanceCreate(_s[0],_s[1],_kind))
+        if ( _m != undefined ) {
+            NpcKeepActive(_m.id,true)
+            ArrayPush(zsl_pack,_m.id)
+        }
+        _n += 1
+    }
+    zsl_hunt(_players)
+}
+-- A ghoul that has not seen anybody just wanders, and one that lost its prey goes back to wandering. This sends those
+-- after the nearest player, the way the game does it when a ghoul has lost sight of somebody.
+zsl_hunt = func(_players) {
+    let _n = 0
+    while ( _n < ArrayLength(zsl_pack) ) {
+        let _m = zsl_self(zsl_pack[_n])
+        if ( _m != undefined ) {
+            if ( _m.state == "mutant_patrol" ) {
+                let _best = _players[0]
+                let _k = 1
+                while ( _k < ArrayLength(_players) ) {
+                    if ( PointDistance(_m.x,_m.y,_players[_k][1],_players[_k][2]) < PointDistance(_m.x,_m.y,_best[1],_best[2]) ) {
+                        _best = _players[_k]
+                    }
+                    _k += 1
+                }
+                _m.last_seen_x = _best[1]
+                _m.last_seen_y = _best[2]
+                _m.enemy_seen = true
+                _m.search_target_id = _best[0]
+                _m.state = "mutant_alert"
+            }
+        }
+        _n += 1
+    }
+}
+zsl_outdoors = func() {
+    let _all = zsl_players()
+    let _out = []
+    let _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        if ( _all[_n][2] < zsl_deep ) {
+            ArrayPush(_out,_all[_n])
+        }
+        _n += 1
+    }
+    return _out
+}
+
+-- ---------------- the train ----------------
+-- The game does the same with its own train on the Outskirts map.
+zsl_roll_in = func() {
+    let _t = zsl_get("obj_train")
+    if ( _t == undefined ) {
+        zsl_train_stops()
+        return
+    }
+    let _d = _t.x - zsl_home_x
+    let _speed = _t.spd
+    if ( _d < 800 ) {
+        _speed = Max(0.5,_t.spd * _d / 800)
+    }
+    if ( _d <= _speed ) {
+        _t.x = zsl_home_x
+        _t.spd_now = 0
+        zsl_train_stops()
+    } else {
+        _t.spd_now = _speed
+        _t.x = _t.x - _speed
+    }
+}
+zsl_train_comes = func() {
+    zsl_train = 1
+    zsl_step_x = zsl_home_x
+    let _t = zsl_get("obj_train")
+    if ( _t != undefined ) {
+        _t.state = 3
+        _t.x = zsl_home_x + 2400
+        _t.y = zsl_home_y
+        _t.spd_now = _t.spd
+        -- the wagon door people step out of
+        if ( Abs(_t.hold_x - zsl_home_x) < 400 ) {
+            zsl_step_x = _t.hold_x
+        }
+    }
+}
+zsl_train_stops = func() {
+    zsl_train = 2
+    InstanceCreate(zsl_step_x - 8,zsl_home_y + 16,zsl_exit)
+    zsl_board = true
+}
+-- The exit on the platform, if it is awake. It sleeps when nobody is near.
+zsl_platform = func() {
+    let _all = ObjectGetAllInstances(zsl_exit)
+    let _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        if ( Abs(_all[_n].x - zsl_step_x + 8) < 2 and Abs(_all[_n].y - zsl_home_y - 16) < 2 ) {
+            return _all[_n]
+        }
+        _n += 1
+    }
+    return undefined
+}
+zsl_train_goes = func() {
+    -- Whoever is stepping aboard at the last moment still makes it.
+    let _e = zsl_platform()
+    if ( _e != undefined ) {
+        if ( _e.timer_exit > 0 ) {
+            return
+        }
+    }
+    zsl_train = 3
+    let _t = zsl_get("obj_train")
+    if ( _t != undefined ) {
+        _t.state = 6
+        _t.go_back = false
+        _t.stop_x = -300
+        _t.spd_now = 0
+    }
+    SoundPlay("zsl_horn_sound",false,0.7,0.9)
+    let _where = "Shelter close against a wall"
+    if ( zsl_yard.has_depot ) {
+        _where = "Shelter in the depot or close against a wall"
+    }
+    CoopNotice("The train is gone. " + _where + " until the storm is over, then walk to a far gate.",9)
+}
+
+-- ---------------- the run ----------------
+zsl_way_to = func(_from,_to) {
+    let _dx = _to[0] - _from[0]
+    let _dy = _to[1] - _from[1]
+    let _where = ""
+    if ( Abs(_dy) * 2 > Abs(_dx) ) {
+        _where = "south"
+        if ( _dy < 0 ) { _where = "north" }
+    }
+    if ( Abs(_dx) * 2 > Abs(_dy) ) {
+        if ( _dx < 0 ) { _where = _where + "west" } else { _where = _where + "east" }
+    }
+    return _where
+}
+zsl_begin = func() {
+    if ( zsl_called ) {
+        return
+    }
+    zsl_called = true
+    InteractableRemove("zsl_phone")
+    if ( CoopIsAuthority() ) {
+        -- no chance storm on top of ours
+        EmissionSetChance(0)
+    }
+    ArrayPush(zsl_marks,CoopMarkerAdd(zsl_home_x,zsl_home_y + 24,"Train",5614335))
+    let _more = ""
+    if ( zsl_yard.has_depot ) {
+        ArrayPush(zsl_marks,CoopMarkerAdd(zsl_yard.signal[0],zsl_yard.signal[1],"Signal box",5614335))
+        ArrayPush(zsl_marks,CoopMarkerAdd(zsl_yard.depot[0],zsl_yard.depot[1],"Depot",5614335))
+        let _here = [zsl_home_x,zsl_home_y]
+        _more = " Signal box: " + zsl_way_to(_here,zsl_yard.signal) + ". Depot: " + zsl_way_to(_here,zsl_yard.depot) + "."
+    }
+    CoopNotice("The night train is on its way and the wagons are unsealed." + _more,9)
+    SoundPlay("zsl_horn_sound",false,0.25,0.8)
+}
+zsl_cleanup = func() {
+    if ( zsl_night ) {
+        zsl_night = false
+        NightSetDarkness(undefined)
+    }
+    let _n = 0
+    while ( _n < ArrayLength(zsl_marks) ) {
+        CoopMarkerRemove(zsl_marks[_n])
+        _n += 1
+    }
+    zsl_marks = []
+    if ( zsl_called and CoopIsAuthority() ) {
+        EmissionSetChance(undefined)
+    }
+}
+-- What everybody hears and sees at fixed moments.
+zsl_talk = func() {
+    let _list = [
+        [zsl_horn,"The train's horn, far away. Something else heard it too.",0.35],
+        [zsl_arrive,"The train is coming in. It leaves in " + zsl_time(zsl_leave - zsl_arrive) + ".",0.6],
+        [zsl_leave - zsl_storm,"A radiation storm is building. " + String(zsl_storm) + " seconds until the train leaves.",0.6],
+        [zsl_leave - 20,"20 seconds! Stand on the platform to get aboard.",0.8]
+    ]
+    while ( zsl_said < ArrayLength(_list) ) {
+        if ( zsl_clock < _list[zsl_said][0] ) {
+            return
+        }
+        if ( zsl_clock < _list[zsl_said][0] + 6 ) {
+            CoopNotice(_list[zsl_said][1],6)
+            SoundPlay("zsl_horn_sound",false,_list[zsl_said][2],1)
+        }
+        zsl_said += 1
+    }
+}
+zsl_host_second = func() {
+    zsl_clock += 1
+    CoopStateSet("clock",zsl_clock)
+    if ( zsl_wave < ArrayLength(zsl_waves) ) {
+        if ( zsl_clock >= zsl_waves[zsl_wave][0] ) {
+            zsl_send_wave(zsl_waves[zsl_wave][1])
+            zsl_wave += 1
+        }
+    }
+    if ( zsl_clock % 5 == 0 and zsl_clock < zsl_leave + 60 ) {
+        let _players = zsl_outdoors()
+        if ( ArrayLength(_players) > 0 ) {
+            zsl_hunt(_players)
+        }
+    }
+    -- Tries again every second in case the game's own storm is still going.
+    if ( zsl_clock >= zsl_leave - zsl_storm and zsl_clock < zsl_leave and EmissionIsActive() == false ) {
+        EmissionStart()
+    }
+    if ( zsl_power > 0 and zsl_opened == false ) {
+        let _near = zsl_nearest(zsl_yard.signal[0],zsl_yard.signal[1] + 8,zsl_players())
+        if ( _near > 60 ) {
+            zsl_power -= 1
+        }
+        CoopStateSet("power",zsl_power)
+    }
+}
+zsl_tell = func() {
+    zsl_told = true
+    CoopNotice("Last Train: a freight yard lies around this stop. The station phone " + zsl_way_to([zsl_home_x,zsl_home_y],zsl_yard.phone) + " of the train starts it. Leave the phone alone for a normal raid.",9)
+}
+zsl_light = func(_me) {
+    let _want = zsl_dark
+    if ( _me.y > zsl_deep ) {
+        if ( zsl_inside(_me.x,_me.y) == false ) {
+            -- some other place under the map, such as Object 12: it sets its own light
+            return
+        }
+        _want = zsl_dark_depot
+    }
+    zsl_night = true
+    NightSetDarkness(_want)
+}
+zsl_second = func() {
+    if ( zsl_ready == false or GameIsInRaid() == false ) {
+        return
+    }
+    let _me = zsl_get("obj_player")
+    if ( _me == undefined ) {
+        return
+    }
+    -- A guest hears from the host where everything is.
+    if ( zsl_placed == false ) {
+        if ( CoopStateGet("raid",0) == zsl_code ) {
+            zsl_yard = CoopStateGet("yard",undefined)
+            zsl_place()
+        } else {
+            zsl_lost += 1
+            if ( zsl_lost == 30 ) {
+                CoopNotice("Last Train is not the same as on the host's computer. Do both of you have the same version of the mod?",8)
+            }
+            return
+        }
+    }
+    if ( zsl_outside and zsl_told == false and zsl_called == false ) {
+        zsl_tell()
+    }
+    if ( zsl_called == false and CoopStateGet("called",0) == zsl_code ) {
+        zsl_begin()
+    }
+    if ( zsl_called == false ) {
+        return
+    }
+    if ( CoopIsAuthority() ) {
+        zsl_host_second()
+    } else {
+        zsl_clock = CoopStateGet("clock",0)
+        zsl_power = CoopStateGet("power",0)
+        if ( CoopStateGet("depot",0) == zsl_code and zsl_opened == false and zsl_yard.has_depot ) {
+            zsl_open_depot()
+        }
+    }
+    zsl_light(_me)
+    zsl_talk()
+    if ( zsl_train == 0 and zsl_clock >= zsl_arrive ) {
+        zsl_train_comes()
+    }
+    if ( zsl_train == 2 and zsl_clock >= zsl_leave ) {
+        zsl_train_goes()
+    }
+    if ( zsl_train == 3 and zsl_board ) {
+        -- The exit can only be shut while somebody is near enough to wake it. Boarding takes five seconds, this takes one.
+        let _e = zsl_platform()
+        if ( _e != undefined ) {
+            _e.minimum_dis_exit = 0
+            _e.draw_smoke = false
+            _e.draw_timer = false
+            zsl_board = false
+        }
+    }
+}
+
+EventAssignFunction("enter_raid",func() {
+    if ( TimerExists(zsl_timer) == false ) {
+        zsl_timer = TimerCreate(1,func(_t) { zsl_second() },true)
+    }
+})
+EventAssignFunction("exit_train",func() {
+    zsl_outside = true
+    -- where the train really stands
+    let _t = zsl_get("obj_train")
+    if ( _t != undefined ) {
+        zsl_home_y = _t.y
+        if ( _t.stop_x > 0 ) {
+            zsl_home_x = _t.stop_x
+        }
+    }
+})
+EventAssignFunction("enter_hub",func() {
+    zsl_cleanup()
+    zsl_reset()
+})
+
+-- ---------------- the clock on the screen ----------------
+zsl_time = func(_seconds) {
+    let _s = Max(0,Floor(_seconds))
+    let _rest = String(_s % 60)
+    if ( _s % 60 < 10 ) {
+        _rest = "0" + _rest
+    }
+    return String(Floor(_s / 60)) + ":" + _rest
+}
+EventAssignFunction("draw_gui",func() {
+    if ( zsl_called == false or GameIsInRaid() == false or InventoryIsOpen() ) {
+        return
+    }
+    if ( zsl_power > 0 and zsl_opened == false ) {
+        DrawText(960,166,"Depot power: " + String(Floor(zsl_power)) + " s","#D8D2B8",1,1,fa_center,fa_middle)
+    }
+    if ( zsl_clock > zsl_leave + 60 ) {
+        return
+    }
+    let _text = "TRAIN ARRIVES IN " + zsl_time(zsl_arrive - zsl_clock)
+    let _colour = "#D8D2B8"
+    if ( zsl_clock >= zsl_arrive ) {
+        _text = "TRAIN LEAVES IN " + zsl_time(zsl_leave - zsl_clock)
+        _colour = "#F0C050"
+    }
+    if ( zsl_clock >= zsl_leave - 60 ) {
+        _colour = "#F06048"
+    }
+    if ( zsl_train == 3 ) {
+        _text = "THE TRAIN IS GONE"
+    }
+    DrawRectangle(740,96,1180,146,"#000000",0.55)
+    DrawText(960,121,_text,_colour,1,1,fa_center,fa_middle)
+})
+ShowDebugMessage("[ZS Overhaul] last train loaded")

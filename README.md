@@ -1,6 +1,6 @@
-# ZS Overhaul (v0.12.0, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.13.0, for ZERO Sievert 1.5.2)
 
-Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
+Install: copy the twelve folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
@@ -49,6 +49,16 @@ with good guns, armor and backpacks. About half of that gear is T1 to T5 (needs 
 To play without the keycard, set `zsk_keycard = false` at the top of `Mods/ZS Overhaul - Bunker/init.script`. The price, the maps, the darkness
 and the alarm times are there as well. In co-op everybody needs the same numbers.
 
+Last Train (the Last Train folder): a freight yard around the train stop of the Industrial Area map. Use the red station phone near the train to call
+the night train. Leave the phone alone and it is a normal raid.
+- The clock is at the top of the screen: the train comes in after 5 minutes and leaves 2 minutes later, with a radiation storm building behind it.
+- Three ways out: the train (close and fast, but only for those 2 minutes), or one of the two far gates, open all the time and each held by three bandits.
+- Sealed wagons unlock when you call. Ghouls come at 4:00, 5:30 and 6:30, and it gets dark.
+- The depot has the best loot (rare and legendary weapon boxes and a strongbox) and three guards. It needs power from the signal box: the switch holds
+  for 45 seconds, or as long as somebody stays beside it. The depot also keeps the storm out if you miss the train.
+The times, the darkness and the number of enemies are at the top of `tools/last_train/init.script` and of the folder's own `init.script`.
+In co-op everybody needs the same numbers.
+
 Co-op (the Co-op folder): when a player who joined sleeps, the clock moves for the whole squad and everybody gets a message with the new time.
 In the plain game only the host's sleep does that. If several players sleep at the same moment, the longest sleep counts, they don't add up.
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
@@ -58,6 +68,7 @@ On the Forest, Makeshift Camp, Industrial Area and Swamp maps an open hatch lies
 part and a bandit in the right part, and they are sent to you every 15 seconds. The box on the left of the screen shows a room
 code. In co-op it also says if your room is the same as the host's. Switch the folder off when you don't need it.
 
+New in v0.13.0: the Last Train folder. The other folders are unchanged.
 New in v0.12.0: bosses in about one raid in four instead of every raid, other enemies in the empty spots (Bosses folder).
 New in v0.11.0: the Co-op folder. The other folders are unchanged.
 New in v0.10.1: all guns and attachments redrawn with cleaner, more detailed shapes (Weapon Looks folder). The other folders are unchanged.
@@ -88,6 +99,7 @@ The Tiers folder has its own pair: `tools/build_tiers.py` and `tools/test_tiers.
 The Bosses folder too: `tools/build_bosses.py` and `tools/test_bosses.js`. Its pictures are drawn by `tools/bosses/art.py`.
 The Test Room folder: draw the plan in `tools/build_room.py`, run it, then run `node tools/test_room.js`.
 The Bunker folder: draw the plan in `tools/build_bunker.py`, run it, then run `node tools/test_bunker.js`. Its pictures are drawn by `tools/bunker/props.py`.
+The Last Train folder: draw the depot's plan in `tools/build_last_train.py`, run it, then run `node tools/test_last_train.js`. Its pictures are drawn by `tools/last_train/pictures.py`.
 The Co-op folder is written by hand: change its `init.script`, then run `node tools/test_coop.js`.
 Weapon Looks has its own too: `tools/build_looks.py <reference folder>` and `node tools/test_looks.js <reference folder>`. The pictures are
 drawn as text in `tools/looks/`, the names are in `tools/weapon_names.json` and `tools/build_looks.py`. The reference folder holds the
