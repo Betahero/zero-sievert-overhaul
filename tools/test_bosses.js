@@ -25,20 +25,20 @@ const size=f=>{const b=fs.readFileSync(path.join(DIR,f));return[b.readUInt32BE(1
 const FR={s_big_idle:4,s_big_move:6,s_big_attack1:5,s_big_aggro:4,s_big_ruggito:2,s_enemy_spider_idle:2,s_enemy_spider_move:6},own={}
 
 // ---- the stand-in game ----
-let clock=0,live=[],id=1,roll=[],raid=true,host=true,coop=false,map={id:9000,area:3},walk=()=>true,seen=[],notices=[],groups=[],alerts=[],mods={},drawn=[],traits=[],boss=[],special=[]
-let gone=[],made=[],quests=[],done=[],roamOn=true,variants=true,blocked=0
+let clock=0,live=[],id=1,roll=[],raid=true,host=true,coop=false,map={id:9000,area:3,train_stop_x:10,train_stop_y:2},SMALL=(x,y)=>x>=-2100&&x<1900&&y>=-300&&y<1100&&(x<1000||y>200),walk=(x,y)=>SMALL(x,y),seen=[],notices=[],groups=[],alerts=[],mods={},drawn=[],traits=[],boss=[],special=[]
+let things=[],lights=0,state={},gone=[],made=[],quests=[],done=[],roamOn=true,variants=true,blocked=0
 const EXTRA={zso_bandit_breacher:1,zso_bandit_marksman:1,zso_watcher_zealot:1},ev={},fl={},ob={},timers=[]
 const mk=(obj,npc,x=0,y=0,o={})=>{const d={...N[(NEW[npc]||{}).copy_from],...N[npc],...NEW[npc]};const m={id:id++,obj,npc_id:npc,npc_name:d.name,hp:d.hp,x,y,faction:d.faction||'Bandits',state:'mutant_patrol',target:-4,sprite_index:'s_x_idle',sprite_idle:'s_x_idle',sprite_dead:'s_dead',mask_index:-1,image_alpha:1,image_xscale:1,image_index:0,hspd:1,vspd:1,unstuck_counter_timer:9,weapon_pointing_direction:0,draw_weapon:true,...o};live.push(m);return m}
-const g={ModApiGetVersion:()=>5,ShowMessage:s=>{throw Error(s)},ShowDebugMessage:()=>{},Floor:Math.floor,Abs:Math.abs,ArrayLength:a=>a.length,ArrayPush:(a,v)=>{a.push(v)},
+const g={ModApiGetVersion:()=>5,ShowMessage:s=>{throw Error(s)},ShowDebugMessage:()=>{},Floor:Math.floor,String:String,StringStartsWith:(a,b)=>a.startsWith(b),Dcos:a=>Math.cos(a*Math.PI/180),Dsin:a=>Math.sin(a*Math.PI/180),ObjectCreate:n=>{ob[n]={}},ObjectSetScript:(n,e,f)=>{ob[n][e]=f},ObjectSpawn:(n,x,y)=>{assert(ob[n]);const t={id:id++,obj:n,x,y};things.push(t);return t},LightAdd:(x,y,l)=>{assert(l==='fire_barrel');lights++},CoopStateSet:(k,v)=>{assert(host,'only the host');state[k]=v},CoopStateGet:(k,d)=>k in state?state[k]:d,Abs:Math.abs,ArrayLength:a=>a.length,ArrayPush:(a,v)=>{a.push(v)},
  StructExists:(o,k)=>{assert(o);return k in o},StructGet:(o,k)=>{assert(typeof k==='string'&&k!=='');return o[k]},StructSet:(o,k,v)=>{o[k]=v},
  SpriteLoad:(n,f,c,rb,ox,oy)=>{const[w,h]=size(f);assert(w%c===0,f);own[n]={c,w:w/c,h};assert(ox>0&&ox<w/c&&oy>0&&oy<h);return n},
  SpriteGet:n=>{assert(own[n]||/^s_/.test(n),n);return n},ItemExists:()=>true,ChestExists:c=>c in CN,ChestAddSpecialItem:(c,i,p)=>special.push([c,i,p]),NpcSetBoss:(n,b)=>{assert(NEW[n]&&b);boss.push(n)},
- ObjectGetAllInstances:r=>typeof r==='string'?live.filter(n=>n.obj===r):typeof r==='number'?live.filter(n=>n.id===r):r&&r.id?[r]:[],
+ ObjectGetAllInstances:r=>r===-88?[{x:1500,y:700}]:typeof r==='string'?live.filter(n=>n.obj===r):typeof r==='number'?live.filter(n=>n.id===r):r&&r.id?[r]:[],
  ObjectAddScript:(o,e,f)=>{(ob[o]=ob[o]||{})[e]=f},EventAssignFunction:(e,f)=>{assert(!ev[e],'the game keeps one function per event');ev[e]=f},FilterAssignFunction:(e,f)=>{assert(!fl[e]);fl[e]=f},
  DrawSpriteExt:(...a)=>{assert(a.length===9&&a.slice(1).every(n=>typeof n==='number'&&!isNaN(n)));drawn.push(a)},CoopIsActive:()=>coop,CoopIsAuthority:()=>host,CoopGetPlayers:()=>[0],CoopGetPlayerInstance:()=>pl,
  GameIsInRaid:()=>raid,Random:n=>{const r=roll.length?roll.shift():0;return Math.min(r,n)},CollisionWalkable:(x,y)=>walk(x,y),PointDistance:(a,b,c,d)=>Math.hypot(a-c,b-d),
  PointDirection:(a,b,c,d)=>(Math.atan2(b-d,c-a)*180/Math.PI+360)%360,AngleDifference:(a,b)=>((a-b+540)%360+360)%360-180,
- InstanceCreate:(x,y,o)=>mk(o,{obj_enemy_big:'big',obj_enemy_spider:'spider',obj_enemy_ghoul:'ghoul'}[o],x,y),InstanceExists:t=>!!(t&&t.id&&live.includes(t)),GetInstanceOfObject:o=>o==='obj_map_generator'?map:live.find(m=>m.obj===o),ArrayContains:(a,v)=>a.includes(v),NpcExists:n=>variants&&n in EXTRA||n in N,NpcObjectDestroy:i=>{assert(typeof i==='number');gone.push(live.find(m=>m.id===i).npc_id);live=live.filter(m=>m.id!==i)},NpcSpawn:(n,x,y)=>{assert(g.NpcExists(n),n);made.push([n,x,y]);return mk('obj_mod_npc',n,x,y)},
+ InstanceCreate:(x,y,o)=>o===777?mk('box','?',x,y):mk(o,{obj_enemy_big:'big',obj_enemy_spider:'spider',obj_enemy_ghoul:'ghoul'}[o],x,y),InstanceExists:t=>!!(t&&t.id&&live.includes(t)),GetInstanceOfObject:o=>o==='obj_map_generator'?map:o==='obj_player'?pl:o==='obj_chest_bag'?{id:-7,object_index:777}:o==='obj_extraction_point'?{id:-8,object_index:-88}:live.find(m=>m.obj===o),ArrayContains:(a,v)=>a.includes(v),NpcExists:n=>variants&&n in EXTRA||n in N,NpcObjectDestroy:i=>{assert(typeof i==='number');gone.push(live.find(m=>m.id===i).npc_id);live=live.filter(m=>m.id!==i)},NpcSpawn:(n,x,y)=>{assert(g.NpcExists(n),n);made.push([n,x,y]);return mk('obj_mod_npc',n,x,y)},
  RoamingGetRaidInfo:()=>({roaming_on:roamOn,character_detail:quests.map(q=>'quest boost: zsb_quest_'+q+';').join(', ')}),StringPos:(a,b)=>b.indexOf(a)+1,QuestIsComplete:q=>done.includes(q),
  GrenadeSpawn:(i,x,y,dir,dist)=>{assert(items.has(i)&&dist>=0);const z={id:id++,obj:'grenade',i,x,y,dir,dist};seen.push(z);return z},
  NpcSetAiTrait:(n,t,v)=>{assert(['aggression','risk_tolerance'].includes(t));traits.push([n.id,t,v])},NpcAlert:(n,x,y,t)=>alerts.push([n,x,y]),CoopNotice:s=>notices.push(s),
@@ -69,7 +69,7 @@ const BOSS=new Set([...Object.values(HOME).flat().map(h=>h[1]),'arman','phantom'
 g.ev=ev;const frame=st=>{map.state=st;ob.obj_player.step_normal_event(pl)}
 const raidOn=(area,rolls=[],home=HOME[area],mark=false)=>{clear();gone=[];made=[];groups=[];pl.x=-2000;pl.y=0;map.area=area
  mk('obj_enemy_ghoul','ghoul',0,0);mk('obj_enemy_ghoul','ghoul',-1900,0);home.forEach(([o,n],i)=>mk(o,n,500+100*i,40,{quest_contract_is_me:mark}))
- ev.player_spawn();roll=rolls;for(const st of [14,16,17])frame(st);assert.strictEqual(gone.length,0,'not before the quests have marked their targets');frame(18);frame(18);frame(19);frame(21);ev.enter_raid();const here=live.slice(1).filter(m=>BOSS.has(m.npc_id)).map(m=>m.npc_id);tick(90);roll=[]
+ ev.player_spawn();roll=rolls;state={old:1};things=[];lights=0;for(const st of [14,16,17])frame(st);assert.strictEqual(gone.length,0,'not before the quests have marked their targets');frame(18);frame(18);ev.map_generated(area,map,host);frame(19);for(let i=0;i<700&&g.zsb_nest_step>0&&g.zsb_nest_step<3;i++)frame(20);frame(21);pl.x=968;pl.y=248;ev.enter_raid();const here=live.slice(1).filter(m=>BOSS.has(m.npc_id)).map(m=>m.npc_id);tick(90);roll=[]
  return{here,all:live.filter(m=>BOSS.has(m.npc_id)).map(m=>m.npc_id),brute:live.filter(m=>m.npc_id==='zso_brute').length}}
 ev.enter_raid();ev.enter_raid();assert.strictEqual(timers.length,1)
 // no boss: every spot is filled, by enemies that exist
@@ -77,8 +77,8 @@ let r=raidOn(1,[25]);assert.deepStrictEqual([r.all,gone,made.map(m=>m[1])],[[],[
 r=raidOn(6,[99]);assert.deepStrictEqual([r.all,gone.length,made.length],[[],3,6]);assert.strictEqual(live.filter(m=>m.npc_id==='ghoul').length,5,'ghouls take the place of the Rot King')
 variants=false;r=raidOn(8,[99,0,1.9]);assert(made.length===4&&made.every(m=>N[m[0]]),'works without the Enemies folder');variants=true
 // a boss: the picked one stays and the others are filled
-r=raidOn(8,[0,3]);assert.deepStrictEqual([r.all,gone],[['boss_condo'],['bandit_boss_city']])
-r=raidOn(1,[0,2]);assert.deepStrictEqual([r.all,gone],[['zso_behemoth'],['bandit_boss']]);let z=live.find(m=>m.npc_id==='zso_behemoth');assert.deepStrictEqual([z.hp,z.x,z.sprite_dead,z.mask_index],[1400,0,'zso_behemoth_dead','zso_behemoth_mask'])
+r=raidOn(8,[0,1]);assert.deepStrictEqual([r.all,gone],[['boss_condo'],['bandit_boss_city']])
+r=raidOn(2,[0,2]);assert.deepStrictEqual([r.all,gone],[['zso_behemoth'],['bandit_boss_outpost']]);let z=live.find(m=>m.npc_id==='zso_behemoth');assert.deepStrictEqual([z.hp,z.x,z.sprite_dead,z.mask_index],[1400,0,'zso_behemoth_dead','zso_behemoth_mask'])
 r=raidOn(4,[0,0]);assert.deepStrictEqual(groups,['boss_phantom'])
 blocked=2;r=raidOn(4,[0,0]);assert.strictEqual(groups.length,1,'tries again when there is no room');blocked=99;r=raidOn(4,[0,0]);assert.strictEqual(blocked,93,'and gives up');blocked=0
 // quests: the boss is always there, and alone
@@ -88,12 +88,35 @@ roamOn=false;r=raidOn(6,[99]);assert.deepStrictEqual(r.all,['killa','watcher_dev
 // other maps and guests are left alone
 r=raidOn(9,[99],[]);assert.deepStrictEqual([r.all,gone],[[],[]])
 host=false;r=raidOn(1,[0,0]);assert.deepStrictEqual([r.all,gone,made],[['bandit_boss'],[],[]]);host=true;tick(20);assert.strictEqual(live.filter(m=>g.zsb_is_giant(m.npc_id)).length,0,'a guest who takes over brings nothing in')
-walk=x=>x<=0;r=raidOn(3,[0,2]);assert(!live.some(m=>g.zsb_is_giant(m.npc_id)),'needs room');walk=()=>true
-coop=true;r=raidOn(1,[0,2]);assert.strictEqual(live.find(m=>m.npc_id==='zso_behemoth').sprite_dead,'s_dead','co-op bodies keep a game picture');coop=false
+walk=()=>false;r=raidOn(2,[0,2]);assert(!live.some(m=>g.zsb_is_giant(m.npc_id)),'needs room');walk=SMALL
+coop=true;r=raidOn(2,[0,2]);assert.strictEqual(live.find(m=>m.npc_id==='zso_behemoth').sprite_dead,'s_dead','co-op bodies keep a game picture');coop=false
+// ---- the nest ----
+const real=g.Random;g.Random=n=>Math.random()*n;const wood=(x,y)=>x>200&&y>200&&x<4600&&y<4600&&!((Math.floor(x/16)*7919+Math.floor(y/16)*104729)%23===0&&(x-3000)**2+(y-3000)**2>400**2)&&!(x>2000&&x<2100&&y<4000)
+walk=wood;const nestOn=(area,always='')=>{g.zsb_always=always;const r=raidOn(area);g.zsb_always='';return r}
+let sizes={};for(let i=0;i<10;i++){r=nestOn(i%2?1:4,'zso_broodmother');const n=g.zsb_nest;assert(n,'a nest every time');sizes[n[2]]=(sizes[n[2]]||0)+1;assert.deepStrictEqual(r.all,['zso_broodmother']);const b=live.find(m=>m.npc_id==='zso_broodmother');assert.deepStrictEqual([b.x,b.y],[n[0],n[1]])
+ assert(Math.hypot(n[0]-968,n[1]-248)>=760&&Math.hypot(n[0]-1500,n[1]-700)>=560,'away from the train and the exits');assert.strictEqual(live.filter(m=>m.npc_id==='spider').length,3);assert.strictEqual(lights,1)
+ assert.strictEqual(live.filter(m=>m.tipo==='zso_vault_nest').length,wood(n[0],n[1]-40*n[2]/112)?1:0);for(const k of ['zso_nest_victim','zso_vault_nest'])assert(CN[k])
+ assert.strictEqual(things.filter(t=>t.zsb_name==='sac').length,6);for(const t of things){drawn=[];ob.zsb_nest_thing.draw_normal_event(t);assert.strictEqual(drawn.length,1);assert(own[drawn[0][0]]);if(t.zsb_name==='sac')assert.strictEqual(drawn[0][0],'zso_nest_sac_lit')}}
+console.log('nest sizes',sizes,process.uptime().toFixed(1)+' s')
+r=nestOn(1);while(r.all[0]==='zso_broodmother')r=nestOn(1);assert(g.zsb_nest&&lights===0);assert.strictEqual(live.filter(m=>m.npc_id==='spider').length,6,'smaller spiders keep the nest when she is out');assert.strictEqual(live.filter(m=>m.tipo==='zso_vault_nest').length,0)
+// she stays, throws far, and hatches from the sacs
+nestOn(4,'zso_broodmother');let mum=live.find(m=>m.npc_id==='zso_broodmother'),nx=g.zsb_nest[0],ny=g.zsb_nest[1];mum.x+=400;mum.y-=300;ob.obj_enemy_spider.step_normal_event(mum);assert(Math.abs(Math.hypot(mum.x-nx,mum.y-ny)-g.zsb_nest[2]*.55)<.01,'never leaves')
+mum.hp_full=900;near(mum,300);seen=[];tick(12);assert(seen.length>=1);near(mum,400);seen=[];tick(12);assert.strictEqual(seen.length,0,'lets go of who backs off')
+let before=new Set(live);near(mum,120);mum.hp=500;tick(1);let young=live.filter(m=>!before.has(m)&&m.npc_id==='spider');assert.strictEqual(young.length,3);const sacs=things.filter(t=>t.zsb_name==='sac');young.forEach((y,i)=>assert(Math.hypot(y.x-sacs[i].x,y.y+4-sacs[i].y)<2));tick(1)
+assert.deepStrictEqual(sacs.map(t=>{drawn=[];ob.zsb_nest_thing.draw_normal_event(t);return drawn[0][0]==='zso_nest_sac_open'}),[true,true,true,false,false,false]);mum.hp=100;tick(2);assert.strictEqual(state.nest_open,2)
+// webs slow you, only there
+pl.x=nx+10;pl.y=ny;tick(1);assert.strictEqual(mods.zsb_web,-15);pl.x=nx+300;tick(1);assert(!('zsb_web' in mods))
+notices=[];ev.exit_train();tick(2);assert.strictEqual(notices.length,1);assert(/to the (north|south)?(west|east)?\. /.test(notices[0])&&!/the \./.test(notices[0]),notices[0])
+// a guest shows the same nest, makes nothing, and does not believe an older raid
+const said={...state},from=things.map(t=>[t.zsb_name,t.x,t.y]);host=false;clear();map.area=4;ev.player_spawn();for(const st of [16,17,18,19,20,21])frame(st);ev.map_generated(4,map,false);things=[];Object.assign(state,said);ev.enter_raid();const count=live.length;tick(3);assert.deepStrictEqual(things.map(t=>[t.zsb_name,t.x,t.y]),from);assert.strictEqual(live.length,count);host=true;tick(3);assert.strictEqual(live.length,count,'nor after taking over the raid')
+ev.enter_hub();ev.player_spawn();map.train_stop_x=11;things=[];tick(3);assert.strictEqual(things.length,0);map.train_stop_x=10
+// no open place: she still comes, and stays around there
+walk=(x,y)=>x<3000&&(Math.floor(x/64)+Math.floor(y/64))%2===0;r=nestOn(1,'zso_broodmother');walk=SMALL;assert(!g.zsb_nest)
+g.Random=real
 // how often, with real dice
 const dice=g.Random;g.Random=n=>Math.random()*n
-for(const a in HOME){const c={};let n=0,T=4000;for(let i=0;i<T;i++){r=raidOn(+a);assert(r.all.length<2,'one boss at most');assert(!live.some(m=>g.zsb_is_giant(m.npc_id)&&m.x<-1000),'never next to a player');assert.strictEqual(made.length>0||HOME[a].length<2,true);if(r.all[0]){n++;c[r.all[0]]=(c[r.all[0]]||0)+1}}
- console.log('map',a,'boss in',(100*n/T).toFixed(1)+'% of raids:',Object.entries(c).map(([k,v])=>k+' '+(100*v/T).toFixed(1)).join(', '));assert(Math.abs(n/T-0.25)<0.04)}
+for(const a in HOME){const c={};let n=0,T=+a===1||+a===4?600:4000;for(let i=0;i<T;i++){r=raidOn(+a);assert(r.all.length<2,'one boss at most');assert(!live.some(m=>g.zsb_is_giant(m.npc_id)&&Math.hypot(m.x-968,m.y-248)<650),'never next to a player');assert.strictEqual(made.length>0||HOME[a].length<2,true);if(r.all[0]){n++;c[r.all[0]]=(c[r.all[0]]||0)+1}}
+ console.log('map',a,'boss in',(100*n/T).toFixed(1)+'% of raids:',Object.entries(c).map(([k,v])=>k+' '+(100*v/T).toFixed(1)).join(', '));assert(Math.abs(n/T-0.25)<(0.04))}
 g.Random=dice
 
 // ---- looks ----
@@ -110,7 +133,7 @@ let other=man('bandit_novice');fl.npc_draw(true,other);assert.strictEqual(other.
 const shot=(m,x,y)=>fl.npc_damage(40,m,{id:700,x,y});w=man('zso_warden');let j=man('zso_juggernaut')
 assert.deepStrictEqual([shot(w,100,0),shot(w,0,100),shot(w,-100,0),shot(j,100,0),shot(j,-100,5)],[18,40,40,20,40]);assert.strictEqual(fl.npc_damage(40,w,-4),40);assert.strictEqual(shot(other,100,0),40)
 j.weapon_pointing_direction=180;assert.strictEqual(shot(j,-100,0),20)
-w.target=pl;groups=[];ev.npc_damaged(w,18,302,pl);assert.strictEqual(groups.length,0);w.hp=150;ev.npc_damaged(w,18,150,pl);ev.npc_damaged(w,18,140,pl);assert.deepStrictEqual(groups,['zso_warden_backup']);assert.strictEqual(shot(w,100,0),40);assert.strictEqual(notices.length,1)
+w.target=pl;groups=[];notices=[];ev.npc_damaged(w,18,302,pl);assert.strictEqual(groups.length,0);w.hp=150;ev.npc_damaged(w,18,150,pl);ev.npc_damaged(w,18,140,pl);assert.deepStrictEqual(groups,['zso_warden_backup']);assert.strictEqual(shot(w,100,0),40);assert.strictEqual(notices.length,1)
 tick(4);assert.strictEqual(alerts.length,3);live=live.filter(m=>m!==w);tick(8);assert.strictEqual(alerts.length,3,'no more calls once The Warden is dead')
 
 // ---- slam ----

@@ -11,16 +11,24 @@ if ( ModApiGetVersion() < 5 ) {
 -- Chance in % that a raid has a boss. This covers the game's own bosses and ours, and there is one at most.
 -- A boss that a quest of yours needs is always there. The boss in the bunker's vault is not part of this.
 zsb_boss_chance = 25
--- map, chance in % of a Brute in a raid, bosses of ours that can come. The game's own bosses are picked twice as often.
+-- Put a boss's id here to have it in every raid on its maps, to try it out: "zso_broodmother", "zso_behemoth", "zso_warden".
+zsb_always = ""
+-- map, chance in % of a Brute in a raid, bosses of ours that live there. They and the game's own are equally likely.
 zsb_maps = [
-    [MAP_forest,45,["zso_behemoth","zso_broodmother"]],
-    [MAP_makeshift_camp,55,["zso_behemoth","zso_broodmother"]],
-    [MAP_industrial_area,60,["zso_behemoth","zso_broodmother","zso_warden"]],
-    [MAP_swamp,65,["zso_behemoth","zso_broodmother","zso_warden"]],
-    [MAP_mall,0,["zso_warden"]],
-    [MAP_city,60,["zso_behemoth","zso_broodmother","zso_warden"]],
-    [MAP_npp_outskirts,60,["zso_behemoth","zso_broodmother","zso_warden"]]
+    [MAP_forest,45,["zso_broodmother"]],
+    [MAP_makeshift_camp,55,["zso_behemoth"]],
+    [MAP_industrial_area,60,["zso_warden"]],
+    [MAP_swamp,65,["zso_broodmother"]],
+    [MAP_mall,0,[]],
+    [MAP_city,60,["zso_warden"]],
+    [MAP_npp_outskirts,60,["zso_behemoth","zso_warden"]]
 ]
+-- maps with a nest of the Broodmother. She is only home when she is this raid's boss. Otherwise smaller spiders keep it.
+zsb_nest_maps = [MAP_forest,MAP_swamp]
+-- how far the nest is from the train, in steps of 32 pixels on foot
+zsb_nest_near = 26
+-- how much slower you walk on her webs, in %
+zsb_web_slow = 15
 -- the game's bosses: object, id, who takes the empty spot, how many, quests that need the boss
 zsb_homes = [
     ["obj_enemy_human_bandit_boss","bandit_boss","bandits",2,["document_village_2"]],
@@ -78,6 +86,15 @@ let _body = func(_id,_dead,_mask) {
     StructSet(zsb_mask,_id,SpriteGet(_mask))
 }
 @@BODIES@@
+-- the nest: its pictures, what stands where (from the middle), and the signs around it
+zsb_nest_pics = {}
+let _nest = func(_id) {
+    StructSet(zsb_nest_pics,_id,SpriteGet("zso_nest_" + _id))
+}
+@@NEST@@
+zsb_nest_plan = [
+@@PLAN@@
+]
 -- armored men: standing, walking, gun
 zsb_men = {}
 let _man = func(_id,_idle,_move,_gun) {
@@ -110,6 +127,29 @@ zsb_wait = -1
 zsb_rolled = false
 zsb_pick = ""
 zsb_tries = 0
+zsb_in_web = false
+zsb_nest_reset = func() {
+    -- the nest: middle and size, once it is known
+    zsb_nest = undefined
+    -- 0: not started, 1: looking for places on foot, 2: trying them, 3: done
+    zsb_nest_step = 0
+    zsb_nest_box = undefined
+    zsb_nest_people = []
+    zsb_nest_edge = []
+    zsb_nest_next = []
+    zsb_nest_seen = {}
+    zsb_nest_spots = []
+    zsb_nest_round = 0
+    zsb_nest_at = 0
+    zsb_nest_tried = 0
+    zsb_nest_best = undefined
+    zsb_nest_full = false
+    zsb_nest_home = false
+    zsb_nest_open = 0
+    zsb_outside = false
+    zsb_told = false
+}
+zsb_nest_reset()
 zsb_venom = 0
 zsb_help_left = 0
 zsb_help_at = undefined
@@ -389,7 +429,6 @@ zsb_choose = func(_map) {
             } else {
                 ArrayPush(_here,[_m,zsb_homes[_n]])
                 ArrayPush(_pool,zsb_homes[_n][1])
-                ArrayPush(_pool,zsb_homes[_n][1])
             }
         }
         _n += 1
@@ -397,7 +436,6 @@ zsb_choose = func(_map) {
     _n = 0
     while ( _n < ArrayLength(zsb_walkers) ) {
         if ( zsb_walkers[_n][0] == _map.area and ArrayContains(_pool,zsb_walkers[_n][1]) == false ) {
-            ArrayPush(_pool,zsb_walkers[_n][1])
             ArrayPush(_pool,zsb_walkers[_n][1])
         }
         _n += 1
@@ -412,6 +450,11 @@ zsb_choose = func(_map) {
     }
     if ( _needed == false and ArrayLength(_pool) > 0 and Random(100) < zsb_boss_chance ) {
         zsb_pick = _pool[Floor(Random(ArrayLength(_pool) - 0.01))]
+    }
+    if ( _row != undefined ) {
+        if ( ArrayContains(_row[2],zsb_always) ) {
+            zsb_pick = zsb_always
+        }
     }
     _n = 0
     while ( _n < ArrayLength(_here) ) {
@@ -431,6 +474,9 @@ ObjectAddScript("obj_player","step_normal_event",func(_player) {
     if ( zsb_rolled == false ) {
         let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
         if ( _map != undefined ) {
+            if ( _map.state == 17 and zsb_nest_box == undefined ) {
+                zsb_nest_look(_map)
+            }
             if ( _map.state >= 18 ) {
                 zsb_rolled = true
                 if ( _map.state == 18 and CoopIsAuthority() ) {
@@ -439,10 +485,383 @@ ObjectAddScript("obj_player","step_normal_event",func(_player) {
             }
         }
     }
+    if ( zsb_nest_step == 1 or zsb_nest_step == 2 ) {
+        zsb_nest_search()
+    }
 })
 EventAssignFunction("player_spawn",func() {
     zsb_rolled = false
     zsb_pick = ""
+    zsb_nest_reset()
+})
+
+-- ---------------- the Broodmother's nest ----------------
+-- One number for this raid's map, the same on both computers. It tells a guest that what the host said is about this raid.
+zsb_nest_code = func(_map) {
+    return _map.area * 1000000 + _map.train_stop_x * 1000 + _map.train_stop_y + 1
+}
+zsb_all_like = func(_name) {
+    let _one = zsb_self(GetInstanceOfObject(_name))
+    if ( _one == undefined ) {
+        return []
+    }
+    return ObjectGetAllInstances(_one.object_index)
+}
+
+-- While everything on the map is still awake: which container to copy, and where people and exits are.
+zsb_nest_look = func(_map) {
+    zsb_nest_box = false
+    if ( ArrayContains(zsb_nest_maps,_map.area) == false or CoopIsAuthority() == false ) {
+        return
+    }
+    let _kinds = ["obj_chest_bag","obj_chest_wood_box","obj_chest_tool_box","obj_chest_cabinet"]
+    let _n = 0
+    while ( _n < ArrayLength(_kinds) and zsb_nest_box == false ) {
+        let _one = zsb_self(GetInstanceOfObject(_kinds[_n]))
+        if ( _one != undefined ) {
+            zsb_nest_box = _one.object_index
+        }
+        _n += 1
+    }
+    let _all = ObjectGetAllInstances(obj_npc_human_parent)
+    _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        ArrayPush(zsb_nest_people,[_all[_n].x,_all[_n].y,420])
+        _n += 1
+    }
+    _all = zsb_all_like("obj_extraction_point")
+    _n = 0
+    while ( _n < ArrayLength(_all) ) {
+        ArrayPush(zsb_nest_people,[_all[_n].x,_all[_n].y,560])
+        _n += 1
+    }
+}
+
+EventAssignFunction("map_generated",func(_area,_generator,_owner) {
+    if ( _owner and ArrayContains(zsb_nest_maps,_area) ) {
+        CoopStateSet("nest",0)
+        CoopStateSet("nest_home",0)
+        CoopStateSet("nest_open",0)
+        let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
+        let _sx = _map.train_stop_x * 96 + 8
+        let _sy = _map.train_stop_y * 96 + 56
+        let _down = 0
+        while ( _down < 9 and ArrayLength(zsb_nest_edge) == 0 ) {
+            let _side = 0
+            while ( _side < 19 and ArrayLength(zsb_nest_edge) == 0 ) {
+                let _x = _sx + (_side - 9) * 32
+                let _y = _sy + _down * 32
+                if ( CollisionWalkable(_x,_y) and CollisionWalkable(_x,_y + 32) ) {
+                    ArrayPush(zsb_nest_edge,[_x,_y])
+                }
+                _side += 1
+            }
+            _down += 1
+        }
+        ArrayPush(zsb_nest_people,[_sx,_sy,760])
+        zsb_nest_step = 1
+    }
+})
+
+-- Walks outward from the train, so the nest is in a place you can get to. A little every frame, or the game would stall.
+zsb_nest_walk = func() {
+    let _left = 90
+    while ( _left > 0 and zsb_nest_at < ArrayLength(zsb_nest_edge) ) {
+        let _s = zsb_nest_edge[zsb_nest_at]
+        let _way = 0
+        while ( _way < 4 ) {
+            let _x = _s[0]
+            let _y = _s[1]
+            if ( _way == 0 ) { _x += 32 }
+            if ( _way == 1 ) { _x -= 32 }
+            if ( _way == 2 ) { _y += 32 }
+            if ( _way == 3 ) { _y -= 32 }
+            let _key = String(_x) + "_" + String(_y)
+            if ( StructExists(zsb_nest_seen,_key) == false ) {
+                StructSet(zsb_nest_seen,_key,1)
+                if ( CollisionWalkable(_x,_y) ) {
+                    ArrayPush(zsb_nest_next,[_x,_y])
+                    if ( zsb_nest_round >= zsb_nest_near ) {
+                        ArrayPush(zsb_nest_spots,[_x,_y])
+                    }
+                }
+            }
+            _way += 1
+        }
+        zsb_nest_at += 1
+        _left -= 1
+    }
+    if ( zsb_nest_at >= ArrayLength(zsb_nest_edge) ) {
+        zsb_nest_edge = zsb_nest_next
+        zsb_nest_next = []
+        zsb_nest_at = 0
+        zsb_nest_round += 1
+        if ( ArrayLength(zsb_nest_edge) == 0 or zsb_nest_round > 150 ) {
+            zsb_nest_step = 2
+            zsb_nest_seen = {}
+        }
+    }
+}
+
+-- How big an open place is: 112, 80 or 56 pixels around, or 0. The outer part may have a few trees in it.
+zsb_nest_room = func(_x,_y) {
+    let _n = 0
+    while ( _n < ArrayLength(zsb_nest_people) ) {
+        let _p = zsb_nest_people[_n]
+        if ( PointDistance(_x,_y,_p[0],_p[1]) < _p[2] ) {
+            return 0
+        }
+        _n += 1
+    }
+    let _sizes = [16,36,56,80,112]
+    let _room = 0
+    let _ring = 0
+    while ( _ring < 5 ) {
+        let _bad = 0
+        let _turn = 0
+        while ( _turn < 12 ) {
+            if ( CollisionWalkable(_x + _sizes[_ring] * Dcos(_turn * 30),_y + _sizes[_ring] * Dsin(_turn * 30)) == false ) {
+                _bad += 1
+            }
+            _turn += 1
+        }
+        if ( ( _ring < 3 and _bad > 0 ) or _bad > 2 ) {
+            return _room
+        }
+        if ( _ring >= 2 ) {
+            _room = _sizes[_ring]
+        }
+        _ring += 1
+    }
+    return _room
+}
+
+zsb_nest_search = func() {
+    if ( zsb_nest_step == 1 ) {
+        zsb_nest_walk()
+        return
+    }
+    let _count = ArrayLength(zsb_nest_spots)
+    let _n = 0
+    while ( _n < 8 and _count > 0 and zsb_nest_tried < 1200 ) {
+        let _s = zsb_nest_spots[Floor(Random(_count - 0.01))]
+        let _room = zsb_nest_room(_s[0],_s[1])
+        if ( _room > 0 ) {
+            if ( zsb_nest_best == undefined ) {
+                zsb_nest_best = [_s[0],_s[1],_room]
+            }
+            if ( _room > zsb_nest_best[2] ) {
+                zsb_nest_best = [_s[0],_s[1],_room]
+            }
+            if ( _room == 112 ) {
+                zsb_nest_tried = 1200
+            }
+        }
+        zsb_nest_tried += 1
+        _n += 1
+    }
+    if ( _count == 0 or zsb_nest_tried >= 1200 ) {
+        zsb_nest_step = 3
+        zsb_nest_spots = []
+        if ( zsb_nest_best == undefined ) {
+            ShowDebugMessage("[ZS Overhaul] nest: no open place on this map")
+            return
+        }
+        zsb_nest = zsb_nest_best
+        CoopStateSet("nest_x",zsb_nest[0])
+        CoopStateSet("nest_y",zsb_nest[1])
+        CoopStateSet("nest_r",zsb_nest[2])
+        CoopStateSet("nest",zsb_nest_code(zsb_self(GetInstanceOfObject("obj_map_generator"))))
+        zsb_nest_show()
+        zsb_nest_loot("zso_nest_victim",44,50)
+        zsb_nest_loot("zso_nest_victim",-70,-6)
+    }
+}
+
+-- Only the host makes containers: the game gives the others copies.
+zsb_nest_loot = func(_id,_dx,_dy) {
+    let _k = zsb_nest[2] / 112
+    let _x = zsb_nest[0] + _dx * _k
+    let _y = zsb_nest[1] + _dy * _k
+    if ( zsb_nest_box == false or zsb_nest_box == undefined or ChestExists(_id) == false ) {
+        return
+    }
+    if ( CollisionWalkable(_x,_y) ) {
+        let _box = zsb_self(InstanceCreate(_x,_y,zsb_nest_box))
+        if ( _box != undefined ) {
+            _box.tipo = _id
+        }
+    }
+}
+
+-- Every computer puts the pictures up itself, from the place the host chose.
+ObjectCreate("zsb_nest_thing")
+ObjectSetScript("zsb_nest_thing","draw_normal_event",func(_thing) {
+    let _t = zsb_self(_thing)
+    if ( _t != undefined ) {
+        let _name = _t.zsb_name
+        let _fade = 1
+        if ( _name == "sac" ) {
+            if ( zsb_nest_home ) {
+                _name = "sac_lit"
+            }
+            if ( _t.zsb_number < zsb_nest_open * 3 ) {
+                _name = "sac_open"
+            }
+        }
+        if ( _t.zsb_flat ) {
+            _fade = 0.65
+        }
+        DrawSpriteExt(StructGet(zsb_nest_pics,_name),0,_t.x,_t.y,1,1,0,16777215,_fade)
+    }
+})
+zsb_nest_show = func() {
+    let _k = zsb_nest[2] / 112
+    let _sacs = 0
+    let _n = 0
+    while ( _n < ArrayLength(zsb_nest_plan) ) {
+        let _p = zsb_nest_plan[_n]
+        let _x = Floor(zsb_nest[0] + _p[1] * _k)
+        let _y = Floor(zsb_nest[1] + _p[2] * _k)
+        if ( _p[0] == "sac" or CollisionWalkable(_x,_y) ) {
+            let _t = zsb_self(ObjectSpawn("zsb_nest_thing",_x,_y))
+            if ( _t != undefined ) {
+                _t.zsb_name = _p[0]
+                _t.zsb_flat = StringStartsWith(_p[0],"web")
+                _t.zsb_number = _sacs
+                _t.depth = 0 - _y
+                if ( _t.zsb_flat ) {
+                    _t.depth = 90
+                }
+            }
+        }
+        if ( _p[0] == "sac" ) {
+            _sacs += 1
+        }
+        _n += 1
+    }
+}
+
+zsb_nest_sac = func(_number) {
+    let _seen = 0
+    let _n = 0
+    while ( _n < ArrayLength(zsb_nest_plan) ) {
+        if ( zsb_nest_plan[_n][0] == "sac" ) {
+            if ( _seen == _number ) {
+                let _k = zsb_nest[2] / 112
+                return [zsb_nest[0] + zsb_nest_plan[_n][1] * _k,zsb_nest[1] + zsb_nest_plan[_n][2] * _k]
+            }
+            _seen += 1
+        }
+        _n += 1
+    }
+    return [zsb_nest[0],zsb_nest[1]]
+}
+
+-- The spiders that live there. More of them when the Broodmother is out.
+zsb_nest_fill = func() {
+    zsb_nest_full = true
+    let _spots = [[-44,26],[48,-14],[4,52],[-24,-36],[26,30],[-58,-10]]
+    let _many = 6
+    if ( zsb_nest_home or zsb_pick == "zso_broodmother" ) {
+        _many = 3
+    }
+    let _k = zsb_nest[2] / 112
+    let _n = 0
+    while ( _n < _many ) {
+        InstanceCreate(zsb_nest[0] + _spots[_n][0] * _k,zsb_nest[1] + _spots[_n][1] * _k,obj_enemy_spider)
+        _n += 1
+    }
+}
+
+zsb_mother_comes = func() {
+    if ( zsb_nest == undefined ) {
+        if ( zsb_nest_step == 3 or zsb_nest_step == 0 ) {
+            -- No room for a nest on this map. She stays around the place where she appears.
+            let _m = zsb_place(obj_enemy_spider,"zso_broodmother","Broodmother",@@HP_BROODMOTHER@@)
+            if ( _m == undefined ) {
+                return false
+            }
+            _m.zsb_home = [_m.x,_m.y,40]
+            return true
+        }
+        return false
+    }
+    if ( zsb_far_from_players(zsb_nest[0],zsb_nest[1]) == false ) {
+        return false
+    }
+    let _b = zsb_become(InstanceCreate(zsb_nest[0],zsb_nest[1],obj_enemy_spider),"zso_broodmother","Broodmother",@@HP_BROODMOTHER@@)
+    if ( _b == undefined ) {
+        return false
+    }
+    _b.zsb_home = [zsb_nest[0],zsb_nest[1],zsb_nest[2] * 0.55]
+    zsb_nest_loot("zso_vault_nest",0,-40)
+    CoopStateSet("nest_home",1)
+    return true
+}
+
+zsb_nest_tell = func() {
+    zsb_told = true
+    let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
+    let _dx = zsb_nest[0] - _map.train_stop_x * 96
+    let _dy = zsb_nest[1] - _map.train_stop_y * 96
+    let _where = ""
+    if ( Abs(_dy) * 2 > Abs(_dx) ) {
+        _where = "south"
+        if ( _dy < 0 ) { _where = "north" }
+    }
+    if ( Abs(_dx) * 2 > Abs(_dy) ) {
+        if ( _dx < 0 ) { _where = _where + "west" } else { _where = _where + "east" }
+    }
+    CoopNotice("Fresh webs hang in the trees to the " + _where + ". Something big has nested there.",8)
+}
+
+-- Once a second on every computer.
+zsb_nest_second = func() {
+    let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
+    if ( _map == undefined ) {
+        return
+    }
+    if ( ArrayContains(zsb_nest_maps,_map.area) == false ) {
+        return
+    }
+    if ( CoopStateGet("nest",0) != zsb_nest_code(_map) ) {
+        return
+    }
+    if ( zsb_nest == undefined ) {
+        zsb_nest = [CoopStateGet("nest_x",0),CoopStateGet("nest_y",0),CoopStateGet("nest_r",56)]
+        -- The host has put the spiders there. Not again if this guest takes over the raid.
+        zsb_nest_full = true
+        zsb_nest_show()
+    }
+    zsb_nest_open = CoopStateGet("nest_open",0)
+    if ( zsb_nest_home == false and CoopStateGet("nest_home",0) == 1 ) {
+        zsb_nest_home = true
+        LightAdd(zsb_nest[0],zsb_nest[1] - 20,"fire_barrel")
+    }
+    if ( zsb_nest_home and zsb_outside and zsb_told == false ) {
+        zsb_nest_tell()
+    }
+    if ( CoopIsAuthority() and zsb_nest_full == false ) {
+        if ( zsb_far_from_players(zsb_nest[0],zsb_nest[1]) ) {
+            zsb_nest_fill()
+        }
+    }
+    let _me = zsb_self(GetInstanceOfObject("obj_player"))
+    let _on = false
+    if ( _me != undefined ) {
+        _on = PointDistance(_me.x,_me.y,zsb_nest[0],zsb_nest[1]) < zsb_nest[2]
+    }
+    if ( _on and zsb_in_web == false ) {
+        PlayerAddModifier("zsb_web","walk_speed",0 - zsb_web_slow)
+    }
+    if ( _on == false and zsb_in_web ) {
+        PlayerRemoveModifier("zsb_web")
+    }
+    zsb_in_web = _on
+}
+EventAssignFunction("exit_train",func() {
+    zsb_outside = true
 })
 
 -- The bosses that do not stand on the map from the start. Gives back false when there was no room.
@@ -451,7 +870,7 @@ zsb_bring = func(_id) {
         return zsb_place(obj_enemy_big,"zso_behemoth","Behemoth",@@HP_BEHEMOTH@@) != undefined
     }
     if ( _id == "zso_broodmother" ) {
-        return zsb_place(obj_enemy_spider,"zso_broodmother","Broodmother",@@HP_BROODMOTHER@@) != undefined
+        return zsb_mother_comes()
     }
     if ( _id == "zso_warden" ) {
         return RoamingSpawnGroup("zso_warden") != undefined
@@ -544,6 +963,16 @@ zsb_brood_step = func(_npc) {
     let _m = zsb_self(_npc)
     if ( zsb_type(_m) == "zso_broodmother" and CoopIsAuthority() ) {
         zsb_ready(_m)
+        if ( StructExists(_m,"zsb_home") ) {
+            -- She never leaves her nest.
+            _m.unstuck_counter_timer = 0
+            let _h = _m.zsb_home
+            let _off = PointDistance(_h[0],_h[1],_m.x,_m.y)
+            if ( _off > _h[2] ) {
+                _m.x = _h[0] + (_m.x - _h[0]) * _h[2] / _off
+                _m.y = _h[1] + (_m.y - _h[1]) * _h[2] / _off
+            }
+        }
         if ( _m.state != "mutant_patrol" ) {
             _m.unstuck_counter_timer = 0
         }
@@ -560,6 +989,11 @@ ObjectAddScript("obj_enemy_spider","step_normal_event",zsb_brood_step)
 -- ---------------- the Broodmother ----------------
 zsb_hatch = func(_b) {
     let _prey = zsb_self(_b.target)
+    let _nested = StructExists(_b,"zsb_home") and zsb_nest != undefined
+    if ( _nested ) {
+        CoopStateSet("nest_open",_b.zsb_broods)
+        zsb_nest_open = _b.zsb_broods
+    }
     let _n = 0
     while ( _n < 3 ) {
         let _x = _b.x - 24 + _n * 24
@@ -567,6 +1001,12 @@ zsb_hatch = func(_b) {
         if ( CollisionWalkable(_x,_y) == false ) {
             _x = _b.x
             _y = _b.y
+        }
+        if ( _nested ) {
+            -- At home they come out of her egg sacs, three at a time.
+            let _s = zsb_nest_sac((_b.zsb_broods - 1) * 3 + _n)
+            _x = _s[0]
+            _y = _s[1] - 4
         }
         let _o = zsb_self(InstanceCreate(_x,_y,obj_enemy_spider))
         if ( _o != undefined and _prey != undefined ) {
@@ -611,7 +1051,12 @@ zsb_brood_second = func(_b) {
         if ( _b.state == "mutant_alert" and InstanceExists(_b.target) ) {
             let _prey = zsb_self(_b.target)
             let _far = PointDistance(_b.x,_b.y,_prey.x,_prey.y)
-            if ( _far > 60 and _far < 210 ) {
+            let _reach = 210
+            if ( StructExists(_b,"zsb_home") ) {
+                -- She will not come after you, so she throws farther.
+                _reach = 320
+            }
+            if ( _far > 60 and _far < _reach ) {
                 _b.zsb_rest = zsb_spit_rest
                 zsb_spit(_b,_prey)
             }
@@ -750,6 +1195,9 @@ zsb_second = func() {
             PlayerRemoveModifier("zsb_venom")
         }
     }
+    if ( GameIsInRaid() ) {
+        zsb_nest_second()
+    }
     if ( GameIsInRaid() and CoopIsAuthority() ) {
         if ( zsb_wait > 0 ) {
             zsb_wait -= 1
@@ -799,5 +1247,8 @@ EventAssignFunction("enter_hub",func() {
     zsb_help_left = 0
     zsb_venom = 0
     PlayerRemoveModifier("zsb_venom")
+    PlayerRemoveModifier("zsb_web")
+    zsb_in_web = false
+    zsb_nest_reset()
 })
 ShowDebugMessage("[ZS Overhaul] bosses loaded")
