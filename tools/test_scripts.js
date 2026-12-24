@@ -40,7 +40,10 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>{clock+=5000;msgs.push(s)},ShowDe
  CraftingType_Extras:10,Base_Module_Workshop:12,CoopNotice:s=>msgs.push(s),
  InventoryAdd:l=>{need(l.item);clock+=2;if(full)return false;const m=Math.max(1,stack(l.item));bag.push({item:l.item,quantity:Math.min(l.quantity,m),durability:l.durability,mods:l.mods});return true},
  InventoryGetItems:()=>[...bag],InventoryIsOpen:()=>open,ItemGetStackLimit:i=>stack(i),ItemGetCategory:i=>W[i]?'weapon':'other',Ord:c=>c.charCodeAt(0),KeyboardCheck:k=>held===k,KeyboardCheckPressed:k=>pressed===k,MouseGuiX:()=>mx,MouseGuiY:()=>my,MouseCheckButtonPressed:b=>b===(click===true?1:click),MouseCheckButton:b=>mheld===b,mb_left:1,mb_middle:3,mb_side1:4,mb_side2:5,fa_center:1,fa_middle:1,DrawRectangle:()=>{},DrawText:(x,y,t)=>{label=t},
+ CoopSettingRegister:(k,o)=>{assert(o.label&&o.values.includes(o.default)&&o.values.length===o.labels.length);opts[k]=o;sets[k]=o.default},CoopGetSetting:k=>{assert(k in sets,k);return (joined?hostSets:sets)[k]},CoopSettingSet:(k,v)=>{assert(!joined&&opts[k].values.includes(v),k+v);sets[k]=v},
+ CoopIsActive:()=>joined,CoopIsHost:()=>!joined,FileDataExists:k=>k in save,StashIsOpen:()=>stash,StructRemove:(o,k)=>{delete o[k]},ItemIsQuestItem:i=>i==='quest',ItemCanBeSold:i=>i!=='keep',
  LootTake:l=>{const i=chest.indexOf(l);assert(i>=0,'took an item that is not in the container');chest.splice(i,1);return true}}
+const opts={},sets={},hostSets={loot_key:'Z',put_away:1};let joined=false,stash=false
 let pressed=0,mx=0,my=0,click=false,mheld=0,label='',open=false,held=0,chest=[];const stack=i=>W[i]?1:10
 for(const s of ['ItemSetName','ItemSetDescription','ItemSetPriceValue','ItemSetWeight','ItemSetSpriteInventory','ItemSetSpriteIngame'])g[s]=need
 const limits={};g.ItemSetStackLimit=(i,n)=>{need(i);limits[i]=n}
@@ -71,8 +74,10 @@ bag=[];save[bp]=1;fire('enter_hub');later();assert.strictEqual(count(),1)
 const step=()=>draws.obj_player.step_normal_event({}),over=(l,w='other inventory')=>{fire('inventory_item_hover',l,w);step()},total=()=>[...bag,...chest].reduce((a,l)=>a+l.quantity,0)
 bag=[{item:'bandage',quantity:8}];open=true;chest=[{item:'bandage',quantity:5},{item:'akm',quantity:1,durability:40,jammed:true,weapon_fire_mode:'automatic',mods:{}},{item:'vodka',quantity:1}];let[c1,c2,c3]=chest
 over(c1);step();assert.strictEqual(chest.length,3);held=72;step();assert.strictEqual(chest.length,3)
+// without the overhaul's screen files nothing answers: after 15 steps the mod picks up by itself, and leaves no trace on the item
+over(c1);assert.strictEqual(c1.zso_move,1);for(let i=0;i<15;i++)step();assert.strictEqual(g.zso_screens,2);assert(!('zso_move' in c1));assert.strictEqual(chest.length,3)
 over(c1);assert.deepStrictEqual(bag.map(x=>x.quantity),[10,3]);over(c2);assert.deepStrictEqual([bag[2].item,bag[2].durability,bag[2].jammed,bag[2].weapon_fire_mode],['akm',40,true,'automatic']);assert.strictEqual(chest.length,1)
-over(c3,'stash');over(c3,'trader');over(c3,'player inventory');assert.strictEqual(chest.length,1);open=false;over(c3);assert.strictEqual(chest.length,1);open=true
+stash=true;over(c3,'stash');stash=false;over(c3,'trader');over(c3,'player inventory');assert.strictEqual(chest.length,1);open=false;over(c3);assert.strictEqual(chest.length,1);open=true
 // full backpack: says so once, leaves the item, still tops up stacks
 full=true;const said=msgs.length;over(c3);over(c3);assert.deepStrictEqual([chest.length,msgs.length],[1,said+1]);chest.push({item:'bandage',quantity:9});const was=total();over(chest[1]);assert.strictEqual(total(),was);assert.deepStrictEqual([bag[1].quantity,chest[1].quantity],[10,2])
 full=false;held=0;step();held=72;over(c3);assert.strictEqual(chest.length,1);held=0
@@ -95,13 +100,26 @@ assert(/Press a letter/.test(draw({click:true,at:btn})));assert(/another/.test(d
 assert(/key: K\./.test(draw({key:'K'})));assert.strictEqual(save.zso_loot_key,'K')
 draw({click:true,at:btn});draw({click:true,at:btn});draw({key:'P'});assert.strictEqual(save.zso_loot_key,'K')
 bag=[];chest=[{item:'vodka',quantity:1}];held=72;over(chest[0]);assert.strictEqual(chest.length,1);held=75;over(chest[0]);assert.strictEqual(chest.length,0)
-over(bag[0],'player inventory');assert(/Ctrl/.test(draw()));assert(/key: K\./.test(draw()));assert.strictEqual(bag.length,1);held=0
+over(bag[0],'player inventory');assert(/Ctrl/.test(draw()));step();assert(/key: K\./.test(draw()));assert.strictEqual(bag.length,1);held=0
 draw({click:true,at:btn});open=false;assert.strictEqual(draw({key:'P'}),'');open=true;fire('container_opened',{},'x',false);assert(/key: K\./.test(draw()))
 // mouse buttons 3 to 5 work too, left and right never become the key
 for(const[b,n]of[[3,'Mouse 3'],[4,'Mouse 4'],[5,'Mouse 5']]){
  draw({click:true,at:btn});draw({click:2});assert.notStrictEqual(save.zso_loot_key,n);assert(draw({click:b}).includes('key: '+n));assert.strictEqual(save.zso_loot_key,n);fire('container_opened',{},'x',false)
  bag=[];chest=[{item:'vodka',quantity:1}];held=75;mheld=0;over(chest[0]);held=77;over(chest[0]);assert.strictEqual(chest.length,1);held=0;mheld=b;over(chest[0]);assert.strictEqual(chest.length,0);mheld=0}
 draw({click:4});assert.strictEqual(save.zso_loot_key,'Mouse 5')
+// the settings page and the key button change the same setting
+{assert.strictEqual(sets.loot_key,'Mouse 5');sets.loot_key='L';fire('container_opened',{},'x',false);assert(/key: L\./.test(draw()));assert.strictEqual(save.zso_loot_key,'L')
+ // a key saved by an older version is taken over once; a joined player keeps their own key and leaves the host's settings alone
+ delete save.zso_key_moved;save.zso_loot_key='K';fire('container_opened',{},'x',false);assert.strictEqual(sets.loot_key,'K');sets.loot_key='H';fire('container_opened',{},'x',false);assert(/key: H\./.test(draw()))
+ joined=true;fire('container_opened',{},'x',false);assert(/key: H\./.test(draw()));draw({click:true,at:btn});draw({key:'P'});assert.strictEqual(sets.loot_key,'H');fire('container_opened',{},'x',false);assert(/key: P\./.test(draw()));joined=false;fire('container_opened',{},'x',false);assert(/key: H\./.test(draw()))}
+// with the screen files: the mod only asks, both ways, and takes the question back when it is answered
+{const ask=(l,w,a)=>{over(l,w);const asked=l.zso_move===1;if(asked){l.zso_move=a;step();assert(!('zso_move' in l))}return asked},it=(item,quantity=1)=>({item,quantity})
+ g.zso_screens=0;held=72;chest=[it('vodka')];bag=[it('akm')]
+ assert(ask(chest[0],'other inventory',2));assert.strictEqual(g.zso_screens,1);assert.strictEqual(chest.length,1,'the mod must not move it a second time')
+ assert(ask(bag[0],'player inventory',2));for(const i of['quest','keep'])assert(!ask(it(i),'player inventory',2));stash=true;for(const i of['quest','keep'])assert(ask(it(i),'player inventory',2));assert(ask(it('vodka'),'stash',2));stash=false
+ const n=msgs.length,l=it('vodka');assert(ask(l,'player inventory',3));assert(!ask(l,'player inventory',3));assert.strictEqual(msgs.length,n+1);held=0;step();held=72;assert(ask(l,'player inventory',4));assert.strictEqual(msgs.length,n+1)
+ held=0;step();held=72;sets.put_away=0;assert(!ask(bag[0],'player inventory',2));assert(ask(chest[0],'other inventory',2));sets.put_away=1
+ open=false;assert(!ask(bag[0],'player inventory',2));open=true;held=0;assert(!ask(bag[0],'player inventory',2));bag=[];chest=[]}
 // new mutants
 let id=1;const spawn=(type,obj,r)=>{roll=r;const n={id:id++,obj,npc_id:type,npc_name:N[type].name,hp:N[type].hp,x:0,y:0,state:'mutant_patrol',target:-4,quest_contract_is_me:false};fire('npc_spawned',n,type);return n}
 let h=spawn('ghoul','obj_enemy_ghoul',5),b=spawn('ghoul','obj_enemy_ghoul',20),o=spawn('ghoul','obj_enemy_ghoul',60)

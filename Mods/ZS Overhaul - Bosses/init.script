@@ -8,9 +8,9 @@ if ( ModApiGetVersion() < 5 ) {
 
 -- No "let" for these: event functions can only see mod variables.
 -- ---------------- numbers to tune ----------------
--- Chance in % that a raid has a boss. This covers the game's own bosses and ours, and there is one at most.
+-- Chance in % that a raid has a boss, on the overhaul's settings page. In co-op the host's choice counts. This covers the game's own bosses and ours, and there is one at most.
 -- A boss that a quest of yours needs is always there. The boss in the bunker's vault is not part of this.
-zsb_boss_chance = 25
+CoopSettingRegister("boss_chance",{ label: "Raids with a boss", values: [25,50,100,0,10], labels: ["1 in 4","1 in 2","Every raid","None","1 in 10"], default: 25 })
 -- Put a boss's id here to have it in every raid on its maps, to try it out: "zso_broodmother", "zso_behemoth", "zso_warden".
 zsb_always = ""
 -- map, chance in % of a Brute in a raid, bosses of ours that live there. They and the game's own are equally likely.
@@ -550,7 +550,7 @@ zsb_choose = func(_map) {
             _n += 1
         }
     }
-    if ( _needed == false and ArrayLength(_pool) > 0 and Random(100) < zsb_boss_chance ) {
+    if ( _needed == false and ArrayLength(_pool) > 0 and Random(100) < CoopGetSetting("boss_chance") ) {
         zsb_pick = _pool[Floor(Random(ArrayLength(_pool) - 0.01))]
     }
     if ( _row != undefined ) {
