@@ -12,7 +12,7 @@ const lets=[...src.matchAll(/^let (\w+)/gm)].map(m=>m[1]);for(const l of lets){c
 const MW=300,MH=300,IH=600 // a map of 300 x 300 tiles with 300 more rows for the inside of buildings
 
 function pc({owner=true,coop=false,area=3,doors=true,full=0,shared={},others=true,keycard=true,host=null,rnd=Math.random,island=false}={}){
- const P={live:[],solids:[],inter:{},notes:[],timers:[],ev:{},ob:{},raid:false,id:1,shared,lights:{},targets:[],kept:[],calls:{},bag:[],dark:undefined,sounds:0,items:{},chests:{},traders:{},markers:0,red:0,drawn:[],stop:20,peers:null}
+ const P={live:[],solids:[],inter:{},notes:[],timers:[],ev:{},ob:{},raid:false,id:1,shared,lights:{},targets:[],kept:[],calls:{},bag:[],dark:undefined,sounds:0,items:{},chests:{},traders:{},markers:0,red:0,day:1,drawn:[],stop:20,peers:null}
  const T={indoor_floor:{},indoor_wall_below:{},indoor_wall_above:{}},nav=new Set();P.nav=nav;P.T=T
  const mk=(obj,x=0,y=0,o={})=>{const m={id:P.id++,obj,object_index:'i_'+obj,x,y,...o};P.live.push(m);return m};P.mk=mk
  const gen=()=>P.live.find(m=>m.obj==='obj_map_generator'),born=s=>gen().state===21?s:'dummy'
@@ -23,7 +23,7 @@ function pc({owner=true,coop=false,area=3,doors=true,full=0,shared={},others=tru
   StructSet:(o,k,v)=>{o[k]=v},StructGet:(o,k)=>{assert(k in o,k);return o[k]},StructExists:(o,k)=>k in o,Random:n=>rnd()*n,PointDistance:(a,b,c,d)=>Math.hypot(a-c,b-d),
   SpriteLoad:(n,f,c,rb,ox,oy)=>{const b=fs.readFileSync(path.join(DIR,f)),w=b.readUInt32BE(16),h=b.readUInt32BE(20);assert(c===1&&ox<=w&&oy<=h)},SpriteGet:n=>n,SoundLoad:(n,f)=>assert(fs.readFileSync(path.join(DIR,f)).toString('latin1',0,4)==='OggS'),SoundPlay:()=>{P.sounds++},
   ItemExists:item,ItemKeyCreate:(i,one)=>{assert(one===true);P.items[i]={}},ItemSetName:(i,v)=>{P.items[i].name=v},ItemSetDescription:()=>{},ItemSetPriceValue:(i,v)=>{P.items[i].value=v},ItemSetWeight:()=>{},ItemSetSpriteInventory:()=>{},ItemSetSpriteIngame:()=>{},
-  TraderAddItem:(t,i,n)=>{P.traders[t]=i},ChestExists:chest,ChestCreate:c=>{P.chests[c]={items:[],special:[]}},ChestSetName:()=>{},ChestSetSprite:(c,s)=>assert(/^s_/.test(s)),ChestSetItemCount:(c,a,b)=>assert(a<=b),ChestSetItemDropChance:(...a)=>assert(a.length===5),
+  TraderAddItem:(t,i,n)=>{assert(!(t in P.traders));P.traders[t]=[i,...[1,2,5,8.75].map(m=>Math.ceil(m*n))]},TraderRemoveItem:(t,i)=>{assert(t in P.traders);delete P.traders[t]},TimeGetDay:()=>P.day,ChestExists:chest,ChestCreate:c=>{P.chests[c]={items:[],special:[]}},ChestSetName:()=>{},ChestSetSprite:(c,s)=>assert(/^s_/.test(s)),ChestSetItemCount:(c,a,b)=>assert(a<=b),ChestSetItemDropChance:(...a)=>assert(a.length===5),
   ChestAddItem:(c,i,r)=>{assert(item(i)&&['common','uncommon','rare','epic'].includes(r),i);P.chests[c].items.push([i,r])},ChestAddSpecialItem:(c,i,p)=>{assert(chest(c)&&item(i)&&p>0&&p<=100);(P.chests[c]??={items:[],special:[]}).special.push([i,p])},
   ObjectGetAllInstances:r=>{assert(r!==-1&&r!==undefined);return typeof r==='string'?P.live.filter(m=>m.obj===r):typeof r==='number'?P.live.filter(m=>m.id===r):[r]},
   GetInstanceOfObject:n=>(P.live.find(m=>m.obj===n)||{id:-1}).id,TileGet:tile,
@@ -60,7 +60,9 @@ const wall=(P,x,y)=>P.solids.some(([a,b,c,d])=>x>a&&x<c&&y>b&&y<d),doorsOf=P=>P.
 
 // ---- alone, with the key ----
 const A=pc({rnd:()=>.2}).raidStart(),z=A.g;assert(z.zsk_ready&&A.inter.zsk_hatch&&!doorsOf(A).length)
-assert.deepStrictEqual(Object.keys(A.traders).sort(),['bar','crimson_trader_1','faction1']);assert.strictEqual(A.items.zsk_keycard.value,45000)
+assert.deepStrictEqual(A.traders,{});{const at={};for(let d=1;d<=31;d++){A.ev.day_changed(d-1,d);if(A.traders.bar)at[d]=A.traders.bar}assert.deepStrictEqual(Object.keys(at),['7','14','21','28']);assert.deepStrictEqual(at[7],['zsk_keycard',1,1,1,1],'never more than one');A.ev.day_changed(31,1)}
+for(const c in A.chests)for(const[i,p]of A.chests[c].special)if(i==='zsk_keycard')assert(p<=(c==='safe'?.3:c==='zso_drop_warden'?5:3),c)
+assert.strictEqual(A.items.zsk_keycard.value,45000)
 assert(A.chests.zso_vault_guns.items.length>=19&&A.chests.zso_vault_gear.special.length===10)
 const far=Math.hypot(z.zsk_hatch_x-20*96,z.zsk_hatch_y-20*96);assert(far>200&&far<1600,far);assert(z.zsk_hatch_x<200*16,'not across the river')
 const foes=A.live.filter(m=>/enemy|human/.test(m.obj)),boxes=A.live.filter(m=>/chest/.test(m.obj)),ladder={x:z.zsk_x+z.zsk_ladder[0]*16+8,y:z.zsk_y+z.zsk_ladder[1]*16+8},route=flood(A,ladder)
@@ -97,7 +99,7 @@ const n0=guards(H);for(let i=0;i<80;i++)sync();assert.strictEqual(guards(H)-n0,1
 const X=pc({coop:true,owner:false,shared:{raid:12345}}).raidStart();X.sec(40);assert(X.notes.filter(n=>/same version/.test(n)).length===1&&!X.inter.zsk_hatch)
 
 // ---- odd cases ----
-const N=pc({keycard:false}).raidStart();assert.deepStrictEqual(N.traders,{});N.sec();assert.strictEqual(N.markers,1);N.inter.zsk_hatch.f();N.sec();assert.strictEqual(doorsOf(N).length,2,'no key needed when switched off')
+const N=pc({keycard:false}).raidStart();N.ev.day_changed(6,7);assert.deepStrictEqual(N.traders,{});N.sec();assert.strictEqual(N.markers,1);N.inter.zsk_hatch.f();N.sec();assert.strictEqual(doorsOf(N).length,2,'no key needed when switched off')
 for(const r of [.2,.8]){const O=pc({others:false,rnd:()=>r}).raidStart();O.bag=[{item:'zsk_keycard'}];O.inter.zsk_hatch.f();O.sec();O.at(54,24);O.inter.zsk_vault.f();O.sec(80);assert(O.men().length>10&&O.men().every(m=>!/^zso/.test(m.npc_id)))}
 const B=pc({doors:false}).raidStart();B.bag=[{item:'zsk_keycard'}];B.inter.zsk_hatch.f();B.sec();B.inter.zsk_down.f();assert(B.g.zsk_inside(B.player.x,B.player.y));B.inter.zsk_up.f();assert.deepStrictEqual([B.player.x,B.player.y],[B.g.zsk_hatch_x,B.g.zsk_hatch_y])
 const F=pc({full:300}).raidStart();F.sec(3);assert(!F.g.zsk_ready&&!F.solids.length&&!F.live.some(m=>/enemy|human|chest/.test(m.obj)))

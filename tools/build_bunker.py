@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'bunker'))
 import props
 from plan import Plan
-OUT, VER = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Bunker'), 'v0.10.0'
+OUT, VER = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Bunker'), 'v0.15.1'
 
 # ---------------- the plan ----------------
 # '#' wall (at least four tiles tall), '=' the vault door. L ladder, * lamp, + green lamp.
