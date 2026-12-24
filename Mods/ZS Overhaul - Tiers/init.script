@@ -13,7 +13,7 @@ zso_pack_rates = [6,2.6,1,0.3,0.1]
 zso_vault_rates = [24,16,9,4,1.5]
 -- Chance in percent that a found gun has one upgraded part (T1 to T3).
 zso_gun_part_chance = 5
--- Chance in percent that a boss drops its legendary weapon, and again for a legendary backpack: multiply by this.
+-- Chance in percent that a boss fights with (and drops) its legendary weapon, and again for a legendary backpack: multiply by this.
 zso_legend_luck = 1
 -- Rows of pockets in T1 to T6 backpacks, for players without the overhaul's screen files. A row is 8 slots.
 -- With the screen files the bag itself grows by 1 to 6 rows (that number is in ZS_vanilla/ui/zso_bag.ui).
@@ -684,37 +684,50 @@ let _make_guns = func() {
 }
 _make_guns()
 
--- boss container, item, chance %
+-- Also done here, so that a boss can get the same attachments on a legendary gun as on its normal one.
+let _fit_guns = func() {
+    let _n = 0
+    while ( _n < ArrayLength(zso_also_fits) ) {
+        WeaponModCompatibleWeaponsConfigure(zso_also_fits[_n][0],zso_also_fits[_n][1])
+        _n += 1
+    }
+}
+_fit_guns()
+
+-- boss, legendary gun, chance %, ammo if the game would pick a wrong kind
+zso_boss_guns = [
+    ["arman","zso_t6_vintar_bc",1,""],
+    ["bandit_boss","zso_t6_as_val",1,""],
+    ["bandit_boss_city","zso_t6_pkm",0.5,""],
+    ["bandit_boss_city","zso_t6_groza_4",0.5,""],
+    ["boss_condo","zso_t6_hunt12",1,""],
+    ["bandit_boss_outpost","zso_t6_svd",1,""],
+    ["killa","zso_t6_rpk",1,""],
+    ["phantom","zso_t6_m1a",1,""],
+    ["horizon_commander_voss","zso_t6_ak_74",0.5,""],
+    ["horizon_commander_voss","zso_t6_barret_m82",0.5,"ammo_50bmg_standard"],
+    ["rotking","zso_t6_ppsh_41_1",1,""]
+]
+-- boss container, legendary backpack, chance %
 zso_drops = [
-    ["arman","zso_t6_vintar_bc",1],
     ["arman","zso_t6_backpack13",0.5],
     ["arman","zso_t6_backpack1",0.5],
-    ["bandit_boss_lazar","zso_t6_as_val",1],
     ["bandit_boss_lazar","zso_t6_backpack9",0.5],
     ["bandit_boss_lazar","zso_t6_backpack2",0.5],
-    ["bandit_boss_valentin","zso_t6_pkm",0.5],
-    ["bandit_boss_valentin","zso_t6_groza_4",0.5],
     ["bandit_boss_valentin","zso_t6_backpack15",0.5],
     ["bandit_boss_valentin","zso_t6_backpack5",0.5],
-    ["boss_condo","zso_t6_hunt12",1],
     ["boss_condo","zso_t6_backpack3",0.5],
     ["boss_condo","zso_t6_backpack6",0.5],
-    ["bandit_boss_outpost","zso_t6_svd",1],
     ["bandit_boss_outpost","zso_t6_backpack8",0.333],
     ["bandit_boss_outpost","zso_t6_backpack4",0.333],
     ["bandit_boss_outpost","zso_t6_backpack14",0.333],
-    ["killa","zso_t6_rpk",1],
     ["killa","zso_t6_backpack7",0.5],
     ["killa","zso_t6_backpack_un",0.5],
-    ["phantom","zso_t6_m1a",1],
     ["phantom","zso_t6_backpack_ga_1",0.5],
     ["phantom","zso_t6_backpack_cc_1",0.5],
-    ["commander_voss","zso_t6_ak_74",0.5],
-    ["commander_voss","zso_t6_barret_m82",0.5],
     ["commander_voss","zso_t6_backpack11",0.333],
     ["commander_voss","zso_t6_backpack_cc_2",0.333],
     ["commander_voss","zso_t6_backpack_cc_3",0.333],
-    ["rotking","zso_t6_ppsh_41_1",1],
     ["rotking","zso_t6_backpack10",0.333],
     ["rotking","zso_t6_backpack_ga_2",0.333],
     ["rotking","zso_t6_backpack_ga_3",0.333]
@@ -921,6 +934,35 @@ zso_upgrade_part = func(_loot) {
     return true
 }
 
+-- Runs when a human is made, on the host, just before it gets its gun. A boss that is lucky fights with its
+-- legendary gun instead of the normal one. Its body has the gun it fought with, so there is only ever one.
+FilterAssignFunction("npc_loadout",func(_gear,_npc) {
+    let _found = ObjectGetAllInstances(_npc)
+    if ( ArrayLength(_found) == 0 ) {
+        return undefined
+    }
+    let _boss = _found[0]
+    -- The game's own random number of this enemy. Rolling a new one here could make co-op maps differ between players.
+    let _left = (_boss.weapon_seed % 100000) / 1000
+    let _n = 0
+    while ( _n < ArrayLength(zso_boss_guns) ) {
+        let _r = zso_boss_guns[_n]
+        if ( _r[0] == _boss.npc_id ) {
+            if ( _left < _r[2] * zso_legend_luck ) {
+                zso_finish()
+                _gear.weapon = _r[1]
+                if ( _r[3] != "" ) {
+                    _gear.ammo = _r[3]
+                }
+                return _gear
+            }
+            _left -= _r[2] * zso_legend_luck
+        }
+        _n += 1
+    }
+    return undefined
+})
+
 -- Runs once for every container and body, on the host, before anyone sees what is inside.
 EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
     zso_finish()
@@ -998,6 +1040,20 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
 
 -- Mutant bites and anomalies read the armor's normal protection, so the tier's share is taken off here.
 FilterAssignFunction("player_damage",func(_value,_player,_source,_cause) {
+    -- A boss with its legendary gun: the damage bonus sits on the item you find, so its bullets get it here.
+    if ( _cause == "human_gunfire" ) {
+        let _bullet = ObjectGetAllInstances(_source)
+        if ( ArrayLength(_bullet) > 0 ) {
+            let _n = 0
+            while ( _n < ArrayLength(zso_boss_guns) ) {
+                if ( zso_boss_guns[_n][0] == _bullet[0].npc_id and zso_boss_guns[_n][1] == _bullet[0].weapon_used ) {
+                    return _value * (1 + zso_bonus[5])
+                }
+                _n += 1
+            }
+        }
+        return undefined
+    }
     if ( _cause != "mutant_melee" and _cause != "anomaly" ) {
         return undefined
     }

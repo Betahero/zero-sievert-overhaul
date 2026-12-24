@@ -4,7 +4,7 @@ Drop rates can also be changed at the top of the finished init.script."""
 import json, math, os, re, struct, sys, zlib
 GD = sys.argv[1]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Mods', 'ZS Overhaul - Tiers')
-VER = 'v0.15.0'
+VER = 'v0.15.2'
 
 def load(f):
     s = open(os.path.join(GD, f), encoding='utf-8-sig').read()
@@ -43,11 +43,14 @@ LEGENDS = {
  'rotking': ({'ppsh_41_1':("Crown of Rot",'Seventy years in the dark, and still hungry.')},
            {'backpack10':'Plague Bearer','backpack_ga_2':"King's Ransom",'backpack_ga_3':'Throne Carrier'}),
 }
+# who leaves which boss container
+BOSS = {'arman':'arman','bandit_boss_lazar':'bandit_boss','bandit_boss_valentin':'bandit_boss_city','boss_condo':'boss_condo','bandit_boss_outpost':'bandit_boss_outpost',
+ 'killa':'killa','phantom':'phantom','commander_voss':'horizon_commander_voss','rotking':'rotking'}
 TINT = '#FFD98A'                              # legendary guns get a gold shine
 # -------------------------------------------------
 BADGES = ['#6FD06F', '#5AA9FF', '#C58BFF', '#FFA53D', '#FF5A4F', '#FFD54A']
 
-weapons, parts, armors, packs, chests = (load(f) for f in ('weapon.json','w_mod.json','armor.json','backpack.json','chest.json'))
+weapons, parts, armors, packs, chests, npcs = (load(f) for f in ('weapon.json','w_mod.json','armor.json','backpack.json','chest.json','npc.json'))
 guns = [k for k,v in weapons.items() if v['basic']['category'] == 'weapon' and 'weapon' in v]
 legend_guns = {b:n for w,_ in LEGENDS.values() for b,n in w.items()}
 legend_packs = {b:n for _,p in LEGENDS.values() for b,n in p.items()}
@@ -91,7 +94,12 @@ pack_rows = [[k, v['backpack']['weight'], v['backpack']['ergonomic'], v['backpac
              for k,v in packs.items() if k not in NO_TIER_PACKS]
 armor_rows = [[k, v['armor']['class'], v['armor']['pierce'], v['armor']['anomaly']] for k,v in armors.items()]
 gun_rows = [[b, n, d, weapons[b]['basic']['sprite_inv'], weapons[b]['basic']['sprite_ingame']] for b,(n,d) in legend_guns.items()]
-drops = [[c, 'zso_t6_'+b, round(LEGEND/len(g), 3)] for c,pair in LEGENDS.items() for g in pair for b in g]
+drops = [[c, 'zso_t6_'+b, round(LEGEND/len(g), 3)] for c,(_,g) in LEGENDS.items() for b in g]
+# The game picks an enemy's rounds by its gun, but always gives Voss his 5.45, so his other gun needs its own.
+def rounds(npc, gun):
+    w = weapons[gun]['weapon']
+    return w['ammo'] if npc == 'horizon_commander_voss' and w['caliber'] != 'a545x39' else ''
+boss_guns = [[BOSS[c], 'zso_t6_'+b, round(LEGEND/len(g), 3), rounds(BOSS[c], b)] for c,(g,_) in LEGENDS.items() for b in g]
 
 def table(r): return ',\n'.join('    ' + lua(x) for x in r)
 
@@ -110,7 +118,7 @@ zso_pack_rates = @PACKS@
 zso_vault_rates = @VAULT@
 -- Chance in percent that a found gun has one upgraded part (T1 to T3).
 zso_gun_part_chance = @GUN_PARTS@
--- Chance in percent that a boss drops its legendary weapon, and again for a legendary backpack: multiply by this.
+-- Chance in percent that a boss fights with (and drops) its legendary weapon, and again for a legendary backpack: multiply by this.
 zso_legend_luck = 1
 -- Rows of pockets in T1 to T6 backpacks, for players without the overhaul's screen files. A row is 8 slots.
 -- With the screen files the bag itself grows by 1 to 6 rows (that number is in ZS_vanilla/ui/zso_bag.ui).
@@ -287,7 +295,21 @@ let _make_guns = func() {
 }
 _make_guns()
 
--- boss container, item, chance %
+-- Also done here, so that a boss can get the same attachments on a legendary gun as on its normal one.
+let _fit_guns = func() {
+    let _n = 0
+    while ( _n < ArrayLength(zso_also_fits) ) {
+        WeaponModCompatibleWeaponsConfigure(zso_also_fits[_n][0],zso_also_fits[_n][1])
+        _n += 1
+    }
+}
+_fit_guns()
+
+-- boss, legendary gun, chance %, ammo if the game would pick a wrong kind
+zso_boss_guns = [
+@BOSSGUNS@
+]
+-- boss container, legendary backpack, chance %
 zso_drops = [
 @DROPS@
 ]
@@ -487,6 +509,35 @@ zso_upgrade_part = func(_loot) {
     return true
 }
 
+-- Runs when a human is made, on the host, just before it gets its gun. A boss that is lucky fights with its
+-- legendary gun instead of the normal one. Its body has the gun it fought with, so there is only ever one.
+FilterAssignFunction("npc_loadout",func(_gear,_npc) {
+    let _found = ObjectGetAllInstances(_npc)
+    if ( ArrayLength(_found) == 0 ) {
+        return undefined
+    }
+    let _boss = _found[0]
+    -- The game's own random number of this enemy. Rolling a new one here could make co-op maps differ between players.
+    let _left = (_boss.weapon_seed % 100000) / 1000
+    let _n = 0
+    while ( _n < ArrayLength(zso_boss_guns) ) {
+        let _r = zso_boss_guns[_n]
+        if ( _r[0] == _boss.npc_id ) {
+            if ( _left < _r[2] * zso_legend_luck ) {
+                zso_finish()
+                _gear.weapon = _r[1]
+                if ( _r[3] != "" ) {
+                    _gear.ammo = _r[3]
+                }
+                return _gear
+            }
+            _left -= _r[2] * zso_legend_luck
+        }
+        _n += 1
+    }
+    return undefined
+})
+
 -- Runs once for every container and body, on the host, before anyone sees what is inside.
 EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
     zso_finish()
@@ -564,6 +615,20 @@ EventAssignFunction("loot_generated",func(_chest,_chest_id,_loot) {
 
 -- Mutant bites and anomalies read the armor's normal protection, so the tier's share is taken off here.
 FilterAssignFunction("player_damage",func(_value,_player,_source,_cause) {
+    -- A boss with its legendary gun: the damage bonus sits on the item you find, so its bullets get it here.
+    if ( _cause == "human_gunfire" ) {
+        let _bullet = ObjectGetAllInstances(_source)
+        if ( ArrayLength(_bullet) > 0 ) {
+            let _n = 0
+            while ( _n < ArrayLength(zso_boss_guns) ) {
+                if ( zso_boss_guns[_n][0] == _bullet[0].npc_id and zso_boss_guns[_n][1] == _bullet[0].weapon_used ) {
+                    return _value * (1 + zso_bonus[5])
+                }
+                _n += 1
+            }
+        }
+        return undefined
+    }
     if ( _cause != "mutant_melee" and _cause != "anomaly" ) {
         return undefined
     }
@@ -1014,12 +1079,13 @@ def badge(text):
 badge_rows = '\n'.join('_draw_badge("zso_badge_%s",%s,%d)' % (('star' if t == '*' else t[1],) + (lambda b: (lua(b[0]), b[1]))(badge(t))) for t in ('T1','T2','T3','T4','T5','T6','*'))
 for k,v in {'GEAR':lua(GEAR),'PACKS':lua(PACKS),'VAULT':lua(VAULT),'POCKETS':lua(POCKETS),'GUN_PARTS':lua(GUN_PARTS),'BONUS':lua(BONUS),'MAX_CLASS':lua(MAX_CLASS),'PRICE':lua(PRICE),'BADGES':lua(BADGES),
             'PARTS':table(rows),'PACKROWS':table(pack_rows),'ARMORS':table(armor_rows),'GUNS':table(gun_rows),'PACKNAMES':table(legend_packs.items()),
-            'COMPAT':table(compat),'DROPS':table(drops),'BADGEROWS':badge_rows,'TINT':TINT}.items():
+            'COMPAT':table(compat),'DROPS':table(drops),'BOSSGUNS':table(boss_guns),'BADGEROWS':badge_rows,'TINT':TINT}.items():
     script = script.replace('@%s@' % k, v)
 
 # ---------------- checks ----------------
 err = []
 err += ['no container '+c for c in LEGENDS if c not in chests]
+err += ['wrong boss for '+c for c in LEGENDS if npcs[BOSS[c]]['chest_dropped'] != c]
 err += ['no gun '+b for b in legend_guns if b not in guns] + ['no backpack '+b for b in legend_packs if b not in packs or b in NO_TIER_PACKS]
 err += ['gun not moddable '+b for b in legend_guns if not weapons[b]['weapon']['moddable']]
 if sum(len(p) for _,p in LEGENDS.values()) != len(legend_packs): err.append('a legendary backpack is used twice')
