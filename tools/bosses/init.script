@@ -8,14 +8,42 @@ if ( ModApiGetVersion() < 5 ) {
 
 -- No "let" for these: event functions can only see mod variables.
 -- ---------------- numbers to tune ----------------
--- map, chance in % of a Brute in a raid, chance in % of a giant boss (Behemoth or Broodmother)
+-- Chance in % that a raid has a boss. This covers the game's own bosses and ours, and there is one at most.
+-- A boss that a quest of yours needs is always there. The boss in the bunker's vault is not part of this.
+zsb_boss_chance = 25
+-- map, chance in % of a Brute in a raid, bosses of ours that can come. The game's own bosses are picked twice as often.
 zsb_maps = [
-    [MAP_forest,45,8],
-    [MAP_makeshift_camp,55,15],
-    [MAP_industrial_area,60,25],
-    [MAP_swamp,65,30],
-    [MAP_city,60,25],
-    [MAP_npp_outskirts,60,25]
+    [MAP_forest,45,["zso_behemoth","zso_broodmother"]],
+    [MAP_makeshift_camp,55,["zso_behemoth","zso_broodmother"]],
+    [MAP_industrial_area,60,["zso_behemoth","zso_broodmother","zso_warden"]],
+    [MAP_swamp,65,["zso_behemoth","zso_broodmother","zso_warden"]],
+    [MAP_mall,0,["zso_warden"]],
+    [MAP_city,60,["zso_behemoth","zso_broodmother","zso_warden"]],
+    [MAP_npp_outskirts,60,["zso_behemoth","zso_broodmother","zso_warden"]]
+]
+-- the game's bosses: object, id, who takes the empty spot, how many, quests that need the boss
+zsb_homes = [
+    ["obj_enemy_human_bandit_boss","bandit_boss","bandits",2,["document_village_2"]],
+    ["obj_enemy_human_bandit_boss_outpost","bandit_boss_outpost","bandits",2,["kill_orel","kill_orel_2"]],
+    ["obj_boss_arman","arman","bandits",2,[]],
+    ["obj_boss_phantom","phantom","bandits",2,[]],
+    ["obj_boss_killa","killa","bandits",3,["stilysh_one_part_1","stilysh_one_part_2"]],
+    ["obj_watcher_devil","watcher_devil","watchers",3,["kill_boss_devil"]],
+    ["obj_boss_city","bandit_boss_city","bandits",2,[]],
+    ["obj_boss_condo","boss_condo","bandits",2,[]],
+    ["obj_horizon_commander_voss","horizon_commander_voss","horizon",2,[]],
+    ["obj_boss_rotking","rotking","ghouls",3,["chemical_document"]]
+]
+-- who can fill in; the ones from the Enemies folder are only used when that folder is on
+zsb_fill = {
+    bandits : ["zso_bandit_breacher","zso_bandit_breacher","zso_bandit_marksman","bandit_skilled","bandit_expert"],
+    watchers : ["zso_watcher_zealot","watcher_skilled","watcher_expert"],
+    horizon : ["horizon_contractor","horizon_contractor_machine_gun"]
+}
+-- bosses that walk around: map, id, roaming group
+zsb_walkers = [
+    [MAP_makeshift_camp,"arman","boss_arman"],
+    [MAP_swamp,"phantom","boss_phantom"]
 ]
 -- how far from every player a giant must start
 zsb_far = 650
@@ -79,6 +107,9 @@ _drop("zso_drop_broodmother","zso_bp_val_heavy",20)
 
 zsb_timer = -1
 zsb_wait = -1
+zsb_rolled = false
+zsb_pick = ""
+zsb_tries = 0
 zsb_venom = 0
 zsb_help_left = 0
 zsb_help_at = undefined
@@ -282,11 +313,34 @@ zsb_place = func(_object,_id,_name,_hp) {
     return undefined
 }
 
-zsb_any_giant = func(_object) {
-    let _all = ObjectGetAllInstances(_object)
+-- ---------------- is there a boss this raid? ----------------
+zsb_row = func(_area) {
     let _n = 0
-    while ( _n < ArrayLength(_all) ) {
-        if ( zsb_is_giant(_all[_n].npc_id) ) {
+    while ( _n < ArrayLength(zsb_maps) ) {
+        if ( zsb_maps[_n][0] == _area ) {
+            return zsb_maps[_n]
+        }
+        _n += 1
+    }
+    return undefined
+}
+
+-- Is a quest of yours still waiting for this boss? The game has no direct question for that. Our roaming.json has a
+-- "quest boost" for every such boss that changes nothing, and the game lists the ones that count in the raid's details.
+zsb_quest_needs = func(_home) {
+    if ( ArrayLength(_home[4]) == 0 ) {
+        return false
+    }
+    let _info = RoamingGetRaidInfo()
+    if ( _info != undefined ) {
+        if ( _info.roaming_on ) {
+            return StringPos("zsb_quest_" + _home[1] + ";",_info.character_detail) > 0
+        }
+    }
+    -- Roaming squads are switched off, so there is no such list. Better one boss too many than a quest that is stuck.
+    let _n = 0
+    while ( _n < ArrayLength(_home[4]) ) {
+        if ( QuestIsComplete(_home[4][_n]) == false ) {
             return true
         }
         _n += 1
@@ -294,27 +348,146 @@ zsb_any_giant = func(_object) {
     return false
 }
 
-zsb_arrive = func() {
-    let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
-    if ( _map == undefined or zsb_any_giant(obj_enemy_big) or zsb_any_giant(obj_enemy_spider) ) {
-        return
-    }
+zsb_take_spot = func(_m,_home) {
+    let _x = _m.x
+    let _y = _m.y
+    NpcObjectDestroy(_m.id)
+    let _off = [0,8,-8]
+    let _known = []
     let _n = 0
-    while ( _n < ArrayLength(zsb_maps) ) {
-        let _r = zsb_maps[_n]
-        if ( _r[0] == _map.area ) {
-            if ( Random(100) < _r[1] ) {
-                zsb_place(obj_enemy_big,"zso_brute","Brute",@@HP_BRUTE@@)
+    if ( _home[2] != "ghouls" ) {
+        let _list = StructGet(zsb_fill,_home[2])
+        while ( _n < ArrayLength(_list) ) {
+            if ( NpcExists(_list[_n]) ) {
+                ArrayPush(_known,_list[_n])
             }
-            if ( Random(100) < _r[2] ) {
-                if ( Random(100) < 50 ) {
-                    zsb_place(obj_enemy_big,"zso_behemoth","Behemoth",@@HP_BEHEMOTH@@)
-                } else {
-                    zsb_place(obj_enemy_spider,"zso_broodmother","Broodmother",@@HP_BROODMOTHER@@)
-                }
+            _n += 1
+        }
+    }
+    _n = 0
+    while ( _n < _home[3] ) {
+        if ( ArrayLength(_known) > 0 ) {
+            NpcSpawn(_known[Floor(Random(ArrayLength(_known) - 0.01))],_x + _off[_n],_y)
+        } else {
+            InstanceCreate(_x + _off[_n],_y,obj_enemy_ghoul)
+        }
+        _n += 1
+    }
+}
+
+zsb_choose = func(_map) {
+    zsb_pick = ""
+    let _pool = []
+    let _here = []
+    let _needed = false
+    let _n = 0
+    while ( _n < ArrayLength(zsb_homes) ) {
+        let _m = zsb_self(GetInstanceOfObject(zsb_homes[_n][0]))
+        if ( _m != undefined ) {
+            if ( _m.quest_contract_is_me == true or zsb_quest_needs(zsb_homes[_n]) ) {
+                _needed = true
+            } else {
+                ArrayPush(_here,[_m,zsb_homes[_n]])
+                ArrayPush(_pool,zsb_homes[_n][1])
+                ArrayPush(_pool,zsb_homes[_n][1])
             }
         }
         _n += 1
+    }
+    _n = 0
+    while ( _n < ArrayLength(zsb_walkers) ) {
+        if ( zsb_walkers[_n][0] == _map.area and ArrayContains(_pool,zsb_walkers[_n][1]) == false ) {
+            ArrayPush(_pool,zsb_walkers[_n][1])
+            ArrayPush(_pool,zsb_walkers[_n][1])
+        }
+        _n += 1
+    }
+    let _row = zsb_row(_map.area)
+    if ( _row != undefined ) {
+        _n = 0
+        while ( _n < ArrayLength(_row[2]) ) {
+            ArrayPush(_pool,_row[2][_n])
+            _n += 1
+        }
+    }
+    if ( _needed == false and ArrayLength(_pool) > 0 and Random(100) < zsb_boss_chance ) {
+        zsb_pick = _pool[Floor(Random(ArrayLength(_pool) - 0.01))]
+    }
+    _n = 0
+    while ( _n < ArrayLength(_here) ) {
+        if ( _here[_n][1][1] == zsb_pick ) {
+            -- It already stands where it should.
+            zsb_pick = ""
+        } else {
+            zsb_take_spot(_here[_n][0],_here[_n][1])
+        }
+        _n += 1
+    }
+}
+
+-- Step 18 of making a map wakes the enemies up and puts them on the game's list. Just before that all of them are
+-- awake, quests have marked their targets, and the game treats whoever fills in like any enemy of the map.
+ObjectAddScript("obj_player","step_normal_event",func(_player) {
+    if ( zsb_rolled == false ) {
+        let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
+        if ( _map != undefined ) {
+            if ( _map.state >= 18 ) {
+                zsb_rolled = true
+                if ( _map.state == 18 and CoopIsAuthority() ) {
+                    zsb_choose(_map)
+                }
+            }
+        }
+    }
+})
+EventAssignFunction("player_spawn",func() {
+    zsb_rolled = false
+    zsb_pick = ""
+})
+
+-- The bosses that do not stand on the map from the start. Gives back false when there was no room.
+zsb_bring = func(_id) {
+    if ( _id == "zso_behemoth" ) {
+        return zsb_place(obj_enemy_big,"zso_behemoth","Behemoth",@@HP_BEHEMOTH@@) != undefined
+    }
+    if ( _id == "zso_broodmother" ) {
+        return zsb_place(obj_enemy_spider,"zso_broodmother","Broodmother",@@HP_BROODMOTHER@@) != undefined
+    }
+    if ( _id == "zso_warden" ) {
+        return RoamingSpawnGroup("zso_warden") != undefined
+    }
+    let _n = 0
+    while ( _n < ArrayLength(zsb_walkers) ) {
+        if ( zsb_walkers[_n][1] == _id ) {
+            return RoamingSpawnGroup(zsb_walkers[_n][2]) != undefined
+        }
+        _n += 1
+    }
+    return true
+}
+
+zsb_arrive = func() {
+    let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
+    if ( _map == undefined ) {
+        return
+    }
+    if ( zsb_tries == 0 ) {
+        let _row = zsb_row(_map.area)
+        if ( _row != undefined ) {
+            if ( Random(100) < _row[1] ) {
+                zsb_place(obj_enemy_big,"zso_brute","Brute",@@HP_BRUTE@@)
+            }
+        }
+    }
+    if ( zsb_pick != "" ) {
+        zsb_tries += 1
+        if ( zsb_bring(zsb_pick) ) {
+            zsb_pick = ""
+        } else {
+            if ( zsb_tries < 6 ) {
+                zsb_wait = 10
+            }
+        }
     }
 }
 
@@ -610,7 +783,12 @@ zsb_second = func() {
 }
 
 EventAssignFunction("enter_raid",func() {
-    zsb_wait = 6
+    -- Only the host brings big enemies in. A guest who takes over the raid must not do it again.
+    zsb_wait = -1
+    if ( CoopIsAuthority() ) {
+        zsb_wait = 6
+    }
+    zsb_tries = 0
     zsb_help_left = 0
     if ( TimerExists(zsb_timer) == false ) {
         zsb_timer = TimerCreate(1,func(_t) { zsb_second() },true)

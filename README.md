@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.11.0, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.12.0, for ZERO Sievert 1.5.2)
 
 Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -34,7 +34,10 @@ Bosses (the Bosses folder): five big enemies with their own pictures (see `new-b
 - Broodmother (boss): throws acid, hatches three spiders at two thirds and again at one third of its health, and its bite slows you.
 - Juggernaut: a big bandit with a PKM. His plates stop half of the damage from the front. Shoot him from the side or behind.
 - The Warden (boss): plates stop more than half from the front, until half of his health is gone. Then they break and he calls three guards.
-How often they come is at the top of `Mods/ZS Overhaul - Bosses/init.script` (mutants) and in `tools/build_bosses.py` (armored men).
+How often there is a boss: about one raid in four, and never two at once. That covers the game's own bosses too (Lazar, Orel, Arman, Phantom,
+Kibba, Devil, Valentin, Dvornik, Commander Voss, Rot King), which the plain game puts in almost every raid. When a boss stays away, normal enemies
+or the new variants hold its spot. A boss that one of your active quests needs is always there. The bunker's vault boss is not part of this.
+Change `zsb_boss_chance` at the top of `Mods/ZS Overhaul - Bosses/init.script`. In co-op only the host's number counts.
 In co-op a dead one shows one of the game's own bodies, because the game can't send a mod's picture safely.
 
 Bunker (the Bunker folder): Object 12, a sealed bunker under the Industrial Area map. A message tells you which way the hatch lies when you
@@ -55,6 +58,7 @@ On the Forest, Makeshift Camp, Industrial Area and Swamp maps an open hatch lies
 part and a bandit in the right part, and they are sent to you every 15 seconds. The box on the left of the screen shows a room
 code. In co-op it also says if your room is the same as the host's. Switch the folder off when you don't need it.
 
+New in v0.12.0: bosses in about one raid in four instead of every raid, other enemies in the empty spots (Bosses folder).
 New in v0.11.0: the Co-op folder. The other folders are unchanged.
 New in v0.10.1: all guns and attachments redrawn with cleaner, more detailed shapes (Weapon Looks folder). The other folders are unchanged.
 New in v0.10.0: the Bunker folder, and better tier odds in its vault (Tiers folder). The other folders are unchanged.

@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'bosses'))
 import art
 OUT = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Bosses')
-VER = 'v0.7.0'
+VER = 'v0.12.0'
 
 # ---------------- numbers to tune ----------------
 # Health is before the game's own difficulty and co-op bonus. A normal Big has 500 health and 40 bite damage in this mod.
@@ -22,7 +22,12 @@ NPC = {
    'ai':{'profile':'bandit','training':'skilled','traits':{'aggression':[0.8,1]}}},
 }
 JUGGERNAUT = {'makeshift_camp':0.8,'industrial_area':1,'swamp':0.8,'mall':0.8,'city':1,'npp_outskirts':0.8}   # share of roaming squads
-WARDEN = {'industrial_area':0.4,'swamp':0.4,'mall':0.4,'city':0.5,'npp_outskirts':0.4}
+# bosses a quest can ask for: maps, enemy ids, items. Only used to notice the quest, see zsb_quest_needs in init.script.
+QUEST = {'bandit_boss':(['forest'],['bandit_boss'],['quest_document_2']), 'bandit_boss_outpost':(['makeshift_camp'],['bandit_boss_outpost'],[]),
+ 'killa':(['mall'],['killa'],[]), 'watcher_devil':(['mall'],['watcher_devil'],[]),
+ 'rotking':(['forest','makeshift_camp','industrial_area','swamp','mall','city','npp_outskirts'],['rotking'],['quest_documents_rotking'])}
+# The game always starts these two; now init.script decides. The freed place goes to a normal squad.
+WALKERS = {'makeshift_camp':'boss_arman','swamp':'boss_phantom'}
 
 def chest(name, sprite, lo, hi, items, rar=(60,15,3,0), human=False):
     rar = [n if any(r == q for _,r in items) else 0 for n,q in zip(rar, ('uncommon','rare','epic','legendary'))]
@@ -81,12 +86,16 @@ write(os.path.join(OUT, 'init.script'), s)
 write(os.path.join(OUT, 'gamedata', 'npc.json'), data('npc', NPC))
 write(os.path.join(OUT, 'gamedata', 'chest.json'), data('chests', CHEST))
 maps = {}
-for t, share in (('zso_juggernaut',JUGGERNAUT),('zso_warden',WARDEN)):
+for t, share in (('zso_juggernaut',JUGGERNAUT),):
     for m, n in share.items(): maps.setdefault(m, {'weights':{}})['weights'][t] = n
+for m, t in WALKERS.items():
+    maps[m]['forced_first_group'] = ''
+    maps[m]['weights'][t] = 0
 write(os.path.join(OUT, 'gamedata', 'roaming.json'), data('roaming', {'spawning':{'templates':{
     'zso_juggernaut':{'npc_id':'zso_juggernaut','members':1},
     'zso_warden':{'npc_id':'zso_warden','members':1,'unique':True},
-    'zso_warden_backup':{'npc_id':'zso_warden_guard','members':3}}, 'maps':maps}}))
+    'zso_warden_backup':{'npc_id':'zso_warden_guard','members':3}}, 'maps':maps,
+    'quest_boosts':{f'zsb_quest_{k};':{'template':'bandit_1','maps':m,'kill_ids':kill,'collect_items':item,'guaranteed_groups':0,'weight_multiplier':1} for k,(m,kill,item) in QUEST.items()}}}))
 write(os.path.join(OUT, 'meta.ini'), f'[mod]\nname=ZS Overhaul - Bosses\ndescription=Giant mutants and heavily armored men, three of them bosses with their own attacks.\nversion={VER}\nauthor=Eriq\ntags=ai,overhaul\nid=zsoverhaul.bosses\ncoop=required\n\n')
 # picture for the mod list: the Behemoth's head and shoulders
 src, ic = poses['behemoth_roar2'][1], art.Pic(256, 256)

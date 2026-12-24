@@ -21,38 +21,109 @@
       "maps": {
         "makeshift_camp": {
           "weights": {
-            "zso_juggernaut": 0.8
-          }
+            "zso_juggernaut": 0.8,
+            "boss_arman": 0
+          },
+          "forced_first_group": ""
         },
         "industrial_area": {
           "weights": {
-            "zso_juggernaut": 1,
-            "zso_warden": 0.4
+            "zso_juggernaut": 1
           }
         },
         "swamp": {
           "weights": {
             "zso_juggernaut": 0.8,
-            "zso_warden": 0.4
-          }
+            "boss_phantom": 0
+          },
+          "forced_first_group": ""
         },
         "mall": {
           "weights": {
-            "zso_juggernaut": 0.8,
-            "zso_warden": 0.4
+            "zso_juggernaut": 0.8
           }
         },
         "city": {
           "weights": {
-            "zso_juggernaut": 1,
-            "zso_warden": 0.5
+            "zso_juggernaut": 1
           }
         },
         "npp_outskirts": {
           "weights": {
-            "zso_juggernaut": 0.8,
-            "zso_warden": 0.4
+            "zso_juggernaut": 0.8
           }
+        }
+      },
+      "quest_boosts": {
+        "zsb_quest_bandit_boss;": {
+          "template": "bandit_1",
+          "maps": [
+            "forest"
+          ],
+          "kill_ids": [
+            "bandit_boss"
+          ],
+          "collect_items": [
+            "quest_document_2"
+          ],
+          "guaranteed_groups": 0,
+          "weight_multiplier": 1
+        },
+        "zsb_quest_bandit_boss_outpost;": {
+          "template": "bandit_1",
+          "maps": [
+            "makeshift_camp"
+          ],
+          "kill_ids": [
+            "bandit_boss_outpost"
+          ],
+          "collect_items": [],
+          "guaranteed_groups": 0,
+          "weight_multiplier": 1
+        },
+        "zsb_quest_killa;": {
+          "template": "bandit_1",
+          "maps": [
+            "mall"
+          ],
+          "kill_ids": [
+            "killa"
+          ],
+          "collect_items": [],
+          "guaranteed_groups": 0,
+          "weight_multiplier": 1
+        },
+        "zsb_quest_watcher_devil;": {
+          "template": "bandit_1",
+          "maps": [
+            "mall"
+          ],
+          "kill_ids": [
+            "watcher_devil"
+          ],
+          "collect_items": [],
+          "guaranteed_groups": 0,
+          "weight_multiplier": 1
+        },
+        "zsb_quest_rotking;": {
+          "template": "bandit_1",
+          "maps": [
+            "forest",
+            "makeshift_camp",
+            "industrial_area",
+            "swamp",
+            "mall",
+            "city",
+            "npp_outskirts"
+          ],
+          "kill_ids": [
+            "rotking"
+          ],
+          "collect_items": [
+            "quest_documents_rotking"
+          ],
+          "guaranteed_groups": 0,
+          "weight_multiplier": 1
         }
       }
     }
