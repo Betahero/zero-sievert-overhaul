@@ -1,0 +1,36 @@
+// ZS Overhaul: the button on the Settings page that opens the overhaul's own page.
+build UiButton {
+	kitSounds = true
+	identifier = "zso settings key"
+	ltrb = [1256, 52, 1824, 116]
+	fillAlpha = 0
+	borderSize = 0
+	blocked = false
+	captureClick = "action"
+	press = fn {
+		CallInherited()
+		blocked = MenuSettingsBusy()
+	}
+	click = fn {
+		CallInherited()
+		if (blocked) {
+			blocked = false
+		} else {
+			UiReplace("main frame", "ZS_vanilla/ui/zso_settings.ui")
+		}
+	}
+	draw = fn {
+		MenuKitDraw("s_ui_panel", 0, drawLeft, drawTop, drawRight, drawBottom)
+	}
+	build UiText {
+		translateLabel = false
+		font = "font_munro_32px"
+		label = "ZS Overhaul settings"
+		hAlign = "center"
+		vAlign = "middle"
+		xy = ["50%", "50%"]
+		step = fn {
+			if (parent.__stateHover) { color = c_yellow } else { color = c_white }
+		}
+	}
+}

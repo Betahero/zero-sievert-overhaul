@@ -29,6 +29,7 @@ let clock=0,live=[],id=1,roll=[],raid=true,host=true,coop=false,map={id:9000,are
 let things=[],lights=0,state={},gone=[],made=[],quests=[],done=[],roamOn=true,variants=true,blocked=0
 const EXTRA={zso_bandit_breacher:1,zso_bandit_marksman:1,zso_watcher_zealot:1},ev={},fl={},ob={},timers=[]
 const mk=(obj,npc,x=0,y=0,o={})=>{const d={...N[(NEW[npc]||{}).copy_from],...N[npc],...NEW[npc]};const m={id:id++,obj,npc_id:npc,npc_name:d.name,hp:d.hp,x,y,faction:d.faction||'Bandits',state:'mutant_patrol',target:-4,sprite_index:'s_x_idle',sprite_idle:'s_x_idle',sprite_dead:'s_dead',mask_index:-1,image_alpha:1,image_xscale:1,image_index:0,hspd:1,vspd:1,unstuck_counter_timer:9,weapon_pointing_direction:0,draw_weapon:true,...o};live.push(m);return m}
+const sets={}
 const g={ModApiGetVersion:()=>5,ShowMessage:s=>{throw Error(s)},ShowDebugMessage:()=>{},Floor:Math.floor,String:String,StringStartsWith:(a,b)=>a.startsWith(b),Dcos:a=>Math.cos(a*Math.PI/180),Dsin:a=>Math.sin(a*Math.PI/180),ObjectCreate:n=>{ob[n]={}},ObjectSetScript:(n,e,f)=>{ob[n][e]=f},ObjectSpawn:(n,x,y)=>{assert(ob[n]);const t={id:id++,obj:n,x,y};things.push(t);return t},LightAdd:(x,y,l)=>{assert(l==='fire_barrel');lights++},CoopStateSet:(k,v)=>{assert(host,'only the host');state[k]=v},CoopStateGet:(k,d)=>k in state?state[k]:d,Abs:Math.abs,ArrayLength:a=>a.length,ArrayPush:(a,v)=>{a.push(v)},
  StructExists:(o,k)=>{assert(o);return k in o},StructGet:(o,k)=>{assert(typeof k==='string'&&k!=='');return o[k]},StructSet:(o,k,v)=>{o[k]=v},
  SpriteLoad:(n,f,c,rb,ox,oy)=>{const[w,h]=size(f);assert(w%c===0,f);own[n]={c,w:w/c,h};assert(ox>0&&ox<w/c&&oy>0&&oy<h);return n},
@@ -36,7 +37,7 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>{throw Error(s)},ShowDebugMessage
  ObjectGetAllInstances:r=>r===-88?[{x:1500,y:700}]:typeof r==='string'?live.filter(n=>n.obj===r):typeof r==='number'?live.filter(n=>n.id===r):r&&r.id?[r]:[],
  ObjectAddScript:(o,e,f)=>{(ob[o]=ob[o]||{})[e]=f},EventAssignFunction:(e,f)=>{assert(!ev[e],'the game keeps one function per event');ev[e]=f},FilterAssignFunction:(e,f)=>{assert(!fl[e]);fl[e]=f},
  DrawSpriteExt:(...a)=>{assert(a.length===9&&a.slice(1).every(n=>typeof n==='number'&&!isNaN(n)));drawn.push(a)},CoopIsActive:()=>coop,CoopIsAuthority:()=>host,CoopGetPlayers:()=>[0],CoopGetPlayerInstance:()=>pl,
- GameIsInRaid:()=>raid,Random:n=>{const r=roll.length?roll.shift():0;return Math.min(r,n)},CollisionWalkable:(x,y)=>walk(x,y),PointDistance:(a,b,c,d)=>Math.hypot(a-c,b-d),
+ CoopSettingRegister:(k,o)=>{assert(o.values.includes(o.default)&&o.values.length===o.labels.length);sets[k]=o.default},CoopGetSetting:k=>{assert(k in sets,k);return sets[k]},GameIsInRaid:()=>raid,Random:n=>{const r=roll.length?roll.shift():0;return Math.min(r,n)},CollisionWalkable:(x,y)=>walk(x,y),PointDistance:(a,b,c,d)=>Math.hypot(a-c,b-d),
  PointDirection:(a,b,c,d)=>(Math.atan2(b-d,c-a)*180/Math.PI+360)%360,AngleDifference:(a,b)=>((a-b+540)%360+360)%360-180,
  InstanceCreate:(x,y,o)=>o===777?mk('box','?',x,y):mk(o,{obj_enemy_big:'big',obj_enemy_spider:'spider',obj_enemy_ghoul:'ghoul'}[o],x,y),InstanceExists:t=>!!(t&&t.id&&live.includes(t)),GetInstanceOfObject:o=>o==='obj_map_generator'?map:o==='obj_player'?pl:o==='obj_chest_bag'?{id:-7,object_index:777}:o==='obj_extraction_point'?{id:-8,object_index:-88}:live.find(m=>m.obj===o),ArrayContains:(a,v)=>a.includes(v),NpcExists:n=>variants&&n in EXTRA||n in N,NpcObjectDestroy:i=>{assert(typeof i==='number');gone.push(live.find(m=>m.id===i).npc_id);live=live.filter(m=>m.id!==i)},NpcSpawn:(n,x,y)=>{assert(g.NpcExists(n),n);made.push([n,x,y]);return mk('obj_mod_npc',n,x,y)},
  RoamingGetRaidInfo:()=>({roaming_on:roamOn,character_detail:quests.map(q=>'quest boost: zsb_quest_'+q+';').join(', ')}),StringPos:(a,b)=>b.indexOf(a)+1,QuestIsComplete:q=>done.includes(q),
@@ -74,6 +75,8 @@ const raidOn=(area,rolls=[],home=HOME[area],mark=false)=>{clear();gone=[];made=[
 ev.enter_raid();ev.enter_raid();assert.strictEqual(timers.length,1)
 // no boss: every spot is filled, by enemies that exist
 let r=raidOn(1,[25]);assert.deepStrictEqual([r.all,gone,made.map(m=>m[1])],[[],['bandit_boss'],[500,508]])
+// the settings page: never, or in every raid
+sets.boss_chance=0;r=raidOn(1,[0]);assert.deepStrictEqual(r.all,[]);sets.boss_chance=100;r=raidOn(1,[99.9]);assert.notDeepStrictEqual(r.all,[]);sets.boss_chance=25
 r=raidOn(6,[99]);assert.deepStrictEqual([r.all,gone.length,made.length],[[],3,6]);assert.strictEqual(live.filter(m=>m.npc_id==='ghoul').length,5,'ghouls take the place of the Rot King')
 variants=false;r=raidOn(8,[99,0,1.9]);assert(made.length===4&&made.every(m=>N[m[0]]),'works without the Enemies folder');variants=true
 // a boss: the picked one stays and the others are filled

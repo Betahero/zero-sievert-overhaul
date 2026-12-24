@@ -29,12 +29,13 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>assert.fail(s),ShowDebugMessage:(
  Random:n=>rnd()*n,Irandom:n=>Math.floor(rnd()*(n+1)),StringPos:(a,b)=>{assert(typeof b==='string');return b.indexOf(a)+1},IsString:s=>typeof s==='string',StructExists:(o,k)=>k in o,StructGet:(o,k)=>o[k],StructSet:(o,k,v)=>{o[k]=v},StructGetNames:o=>Object.keys(o),
  LootSetData:(l,k,v)=>{if(v===undefined)delete md(l)[k];else md(l)[k]=copy(v)},LootGetData:(l,k,d)=>l.mod_data&&k in l.mod_data?copy(l.mod_data[k]):d,
  LootSetStat:(l,s,m,a)=>{num(m);num(a);assert(STATS[need(l.item).basic.category].includes(s));(l.stats=l.stats||{})[s]=[m,a]},
- LootSetBadge:(l,c,k,col,sc)=>{assert(['tl','tr','bl','br'].includes(c));if(k===undefined){delete l.badge;return}assert(sprites[k],k);assert(/^#[0-9A-F]{6}$/.test(col));l.badge=k},LootSetColour:(l,c)=>{l.colour=c},EquipmentGet:s=>s==='armor'?worn:pack,ItemGetWeight:i=>need(i).basic.weight,ItemSetScrap:(i,s)=>{need(i).basic.scrap=s},ItemActionAdd:(a,i)=>{need(i);actions.push(i)},HookScope:(h,ids)=>{scope[h]=ids},IsStruct:o=>!!o&&typeof o==='object'&&!Array.isArray(o),Floor:Math.floor,
+ LootSetBadge:(l,c,k,col,sc)=>{assert(['tl','tr','bl','br'].includes(c));if(k===undefined){delete l.badge;return}assert(sprites[k],k);assert(/^#[0-9A-F]{6}$/.test(col));l.badge=k},LootSetColour:(l,c)=>{l.colour=c},EquipmentGet:s=>s==='armor'?worn:pack,ItemGetWeight:i=>need(i).basic.weight,ItemSetScrap:(i,s)=>{need(i).basic.scrap=s},ItemActionAdd:(a,i)=>{need(i);if(!actions.includes(i))actions.push(i)},ItemActionRemove:(a,i)=>{need(i);if(actions.includes(i))actions.splice(actions.indexOf(i),1)},HookScope:(h,ids)=>{scope[h]=ids},IsStruct:o=>!!o&&typeof o==='object'&&!Array.isArray(o),Floor:Math.floor,
  ItemGetSize:i=>size(i),TimerCreate:(t,f)=>{later.push(f);return 1},CoopNotice:s=>{notes.push(s)},FileDataRead:(k,d)=>k in save?save[k]:d,FileDataWrite:(k,v)=>{save[k]=structuredClone(v)},InventoryIsOpen:()=>screen,DrawRectangle:(...a)=>{drawn=a},DrawText:()=>{},fa_center:1,fa_middle:1,
  // like the game: a copy goes to the first free place of an 8 x 11 grid, or nothing happens
- InventoryGetItems:()=>[...bag],InventoryAdd:l=>{const p=fit(bag,l.item);if(!p)return false;bag.push({...structuredClone(l),...p});return true},
+ CoopSettingRegister:(k,o)=>{assert(o.values.includes(o.default)&&o.values.length===o.labels.length);sets[k]=o.default},CoopGetSetting:k=>{assert(k in sets,k);return sets[k]},StructRemove:(o,k)=>{delete o[k]},InventoryRemove:l=>{const i=bag.indexOf(l);assert(i>=0);bag.splice(i,1);return true},
+ StringCharAt:(s,n)=>s.charAt(n-1), InventoryGetItems:()=>[...bag],InventoryAdd:l=>{const p=fit(bag,l.item);if(!p)return false;bag.push({...structuredClone(l),...p});return true},
  ContainerOpen:(l,key,name,done)=>{win={l,key,done,items:structuredClone(l.mod_data&&l.mod_data[key]||[])};l.mod_data.__mods5_win='t';screen=true;return true}}
-const size=i=>/akm|svd|pkm/.test(i)?[5,2]:/backpack/.test(i)?[3,4]:/armor/.test(i)?[2,3]:[1,1],scope={},actions=[],later=[],notes=[],save={};let pack,bag=[],screen=false,win,drawn
+const sets={};const size=i=>/akm|svd|pkm/.test(i)?[5,2]:/backpack/.test(i)?[3,4]:/armor/.test(i)?[2,3]:[1,1],scope={},actions=[],later=[],notes=[],save={};let pack,bag=[],screen=false,win,drawn
 const cells=l=>{const[w,h]=l.rotation===90?size(l.item).reverse():size(l.item),o=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)o.push((l.y/16+y)*8+l.x/16+x);return o}
 const fit=(arr,i)=>{const used=new Set(arr.flatMap(cells));for(const rotation of[0,90]){const[w,h]=rotation?size(i).reverse():size(i);for(let y=0;y+h<=11;y++)for(let x=0;x+w<=8;x++){const p={x:x*16,y:y*16,rotation};if(cells({item:i,...p}).every(c=>!used.has(c)))return p}}}
 const shut=items=>{const{l,key,done}=win;delete l.mod_data.__mods5_win;l.mod_data[key]=structuredClone(items);screen=false;done(true)}
@@ -113,6 +114,20 @@ act(pack);shut([P('backpack1',0,0)]);assert.strictEqual(pack.mod_data.zso_pocket
 // random pockets: every item is in the pockets or in the bag, never both, never gone
 for(let k=0;k<400;k++){const t=1+k%6;pack={item:`zso_t${t}_backpack1`,quantity:1};bag=[];const items=[];for(let n=0;n<40;n++){const i=['akm','armor_arman','bandage','backpack2'][Math.floor(Math.random()*4)],p=fit(items,i);if(p)items.push({item:i,quantity:1,...p})}
  act(pack);shut(items);const now=pack.mod_data.zso_pockets,all=[...now,...bag].map(l=>l.item).sort();assert.deepStrictEqual(all,items.map(l=>l.item).sort());if(!/full/.test(notes.at(-1)))sound(now,t);notes.push('')}
+// ---- bigger bag ----
+{const place=(l,placement='player inventory')=>({...l,placement,x:l.x+.5,y:l.y+.5}),frames=(n,rows)=>{for(let i=0;i<n;i++){if(rows!==undefined)pack.zso_rows=rows;ev.draw_gui()}},reopen=()=>{screen=false;ev.draw_gui();screen=true},tip=()=>fl.item_tooltip_lines([],pack).join('|')
+ pack={item:'zso_t3_backpack1',quantity:1};bag=[place(P('akm',0,12)),place(P('bandage',0,10)),place(P('bandage',7,13,0,2)),place(P('vodka',0,12),'quick slot 1')]
+ // with the screen files the rows are real, and the mod leaves the bag alone
+ reopen();frames(60,3);assert(/^.*BAG: 24 extra slots/.test(tip()));assert(!('zso_rows' in pack));assert.deepStrictEqual(bag.map(l=>l.y),[192.5,160.5,208.5,192.5]);const offered=()=>{ev.inventory_item_hover(pack,'backpack slot');return actions.includes(pack.item)};assert(!offered(),'no pockets next to the bigger bag')
+ // items still in old pockets can be taken out
+ pack.mod_data={zso_pockets:[P('bandage',0,0)]};assert(offered());act(pack);shut([]);screen=true;frames(2,3);assert(!offered())
+ // without them, also when an old sign is left in the save, everything below row 11 moves up once and nothing else does
+ reopen();pack.zso_rows=3;frames(60);assert(/POCKETS/.test(tip()));assert(offered());assert.strictEqual(count(bag),5);assert.strictEqual(bag.length,4);assert(bag.filter(l=>l.placement!=='quick slot 1').every(l=>l.y<176));assert(bag.some(l=>l.y===160.5));assert(/Moved up.*: 2$/.test(notes.at(-1)))
+ // no room: stays, says so, and is tried again
+ bag=[...Array(88).keys()].map(n=>P('bandage',n%8,n>>3)).concat(place(P('akm',0,12)));reopen();frames(60);assert.strictEqual(bag.length,89);assert(/Hidden.*: 1\./.test(notes.at(-1)));bag.splice(0,16);reopen();frames(60);assert.strictEqual(bag.length,73);assert(bag.at(-1).item==='akm'&&bag.at(-1).y<176);screen=false;bag=[]}
+// how much tiered gear turns up follows the setting
+{const share=()=>{let n=0;rnd=Math.random;for(let i=0;i<20000;i++){const l=mk('armor_arman');ev.loot_generated({},'bandit',[l]);if(LootTier(l))n++}return n/20000},LootTier=l=>g.LootGetData(l,'zso_tier',0)>0
+ const a=share();sets.drops=2;const b=share();sets.drops=.5;const c=share();sets.drops=1;console.log('tiered armor',[a,b,c].map(x=>(100*x).toFixed(1)+'%').join(', '),'at normal, x2, half');assert(Math.abs(b/a-2)<.3&&Math.abs(c/a-.5)<.1)}
 console.log('new items:',made.length,'| containers whose items are visible at once:',Object.keys(C).filter(c=>C[c].always_seen).join(', ')||'none')
 for(const k of['zso_badge_5','zso_badge_star']){const[w,,p]=sprites[k];for(let y=0;y<7;y++)console.log(p.slice(y*w,y*w+w).map(v=>v===4294967295?'#':v?'.':' ').join(''))}
 console.log('ALL TIER TESTS PASSED')

@@ -1,0 +1,144 @@
+// ZS Overhaul: the bag grid. It replaces the fixed 8 x 11 grid of inventory_exec_shared.ui, dlc_pet_screen.ui and
+// dlc_pet_inventory.ui. A tiered backpack (T1 to T6) adds 1 to 6 rows; the window stays 11 rows high and scrolls.
+// Rows that still hold items are never taken away, so changing to a smaller backpack loses nothing.
+build UiBox {
+	ltrb = [0, 0, "100%", "100%"]
+
+	var bagBox = build UiScrollBox {
+		identifier = "zso bag box"
+		ltrb = [132, 224, 644, 928]
+		mouseWheelScrollAmount = 64
+		scrollYMax = 0
+		// the game scrolls to whatever it focuses, here the whole grid, so every quick move would jump to the last row
+		__ScrollTo = fn(target) { }
+
+		build UiDnDInventory {
+			watch = false
+
+			identifier = "player inventory"
+			hoverGroup = "left inventory"
+
+			alpha = 1
+			ltrb = [0, 0, 512, 704]
+			cellWidth  = 64
+			cellHeight = 64
+			cellCountX = 8
+			cellCountY = 11
+			owner = "player"
+			kit = true
+
+			step = fn {
+				CallInherited()
+				var bonus = 0
+				var worn = undefined
+
+				// the worn backpack: in its slot, or (trader and pet screens, which draw no slots) hidden on the root itself
+				var i = 0
+				var n = 0
+				var slot = UiFindRelaxed("backpack slot")
+				if (slot == undefined) {
+					slot = parent
+					while (slot.parent != undefined) { slot = slot.parent }
+				}
+				var kids = slot.children
+				n = ArrayLength(kids)
+				while (i < n) {
+					var kid = kids[i]
+					if (kid.GetType() == "class_ui_item") {
+						var loot = kid.loot
+						if (loot.placement == "backpack slot") {
+							worn = loot
+							var t = 1
+							while (t <= 6) {
+								if (StringPos("zso_t" + String(t) + "_", loot.item) == 1) { bonus = t }
+								t += 1
+							}
+						}
+					}
+					i += 1
+				}
+
+				var rows = 11 + bonus
+				// never fewer rows than the items in them need
+				i = 0
+				n = ArrayLength(children)
+				while (i < n) {
+					var need = Ceil((children[i].bottom - 8) / 64)
+					if (need > rows) { rows = need }
+					i += 1
+				}
+
+				if (cellCountY != rows) {
+					cellCountY = rows
+					ltrb = [0, 0, 512, 64 * rows]	// a new row count grows the grid from its centre: put its top back
+				}
+				parent.scrollYMax = (rows - 11) * 64
+				if (parent.scrollY > parent.scrollYMax) { parent.scrollY = parent.scrollYMax }
+
+				// for the mod: how many rows the worn backpack gives, and proof that these screen files are here
+				if (worn != undefined) { worn.zso_rows = bonus }
+
+				// The mod's hold key: it writes zso_move = 1 on the item under the pointer. Move that item to the other side.
+				// Answers: 2 done, 3 no room, 4 it stayed where it was (the game has said why).
+				var other = UiFindRelaxed("other inventory")
+				if (other != undefined) {
+					var side = 0
+					while (side < 2) {
+						var from = self
+						var into = other
+						if (side == 1) {
+							from = other
+							into = self
+						}
+						i = 0
+						while (i < ArrayLength(from.children)) {
+							var it = from.children[i]
+							if (it.GetType() == "class_ui_item") {
+								var what = it.loot
+								if (what.zso_move == 1) {
+									what.zso_move = 2
+									var kind = LootGetCategory(what)
+									if (kind == "weapon" || kind == "armor" || kind == "backpack" || kind == "headset") {
+										// the game's own quick move would put these on instead
+										it.rotation = what.rotation
+										var placed = it.AutoPlace(into, what.quantity, true)
+										if (placed == true) {
+											what.placement = into.identifier
+											what.rotation = it.rotation
+											it.__SetRotatedSize(what.rotation)
+										}
+										if (placed == undefined) { what.zso_move = 3 }
+										PlayerRecalculateWeight()
+									} else {
+										it.__quickMove = true
+										it.quick_move_sort()
+										it.__quickMove = false
+										if (what.placement != into.identifier && what.quantity > 0) { what.zso_move = 4 }
+									}
+									i = 999
+									side = 2
+								}
+							}
+							i += 1
+						}
+						side += 1
+					}
+				}
+			}
+		}
+	}
+
+	build UiVerticalScrollbar {
+		identifier = "zso bag scrollbar"
+		ltrb = [646, 224, 662, 928]
+		binding = bagBox
+		bag = bagBox
+		captureClick = "action"
+		alpha = 0
+		step = fn {
+			visible = (bag.scrollYMax > 0)
+			active = visible
+		}
+		draw_end = fn { if (visible) { MenuScrollbarDraw(drawLeft + 5, drawTop, drawBottom, bag.scrollY, bag.height, bag.height + bag.scrollYMax) } }
+	}
+}

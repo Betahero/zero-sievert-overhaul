@@ -1,0 +1,158 @@
+// ZS Overhaul: the settings page of the mod. It lists every setting the overhaul's folders have registered, so a new
+// one shows up here by itself. The game keeps the values on this PC. In co-op the host's values count for everybody.
+// A setting called "loot_key" is changed by pressing the new key, all others by clicking through their values.
+build UiRectangle {
+	fillColor = c_black
+	fillAlpha = 0.8
+	borderAlpha = 0
+	ltrb = [0, 0, "100%", "100%"]
+
+	init = fn {
+		MenuSettingsHideNews()
+	}
+
+	build UiText { identifier = "zso settings page"; font = "font_title"; translateLabel = false; label = "ZS Overhaul"; hAlign = "left"; x = 96; y = 72 }
+
+	build UiRectangle {
+		fillAlpha = 0
+		borderAlpha = 0
+		ltrb = [96, 196, 1224, 992]
+		draw = fn { MenuKitDraw("s_ui_panel", 0, drawLeft, drawTop, drawRight, drawBottom) }
+	}
+
+	build UiRectangle {
+		fillAlpha = 0
+		borderAlpha = 0
+		ltrb = [1256, 196, 1824, 516]
+		draw = fn { MenuKitDraw("s_ui_panel", 0, drawLeft, drawTop, drawRight, drawBottom) }
+	}
+
+	var info = build UiText {
+		identifier = "zso settings info"
+		translateLabel = false
+		font = "font_munro_24"
+		label = "Click a line to change it."
+		hAlign = "left"
+		wrap = true
+		wrapWidth = 520
+		vAlign = "top"
+		xy = [1280, 216]
+		color = c_white
+	}
+
+	var found = 0
+	var k = 0
+	while (k < CoopCfgKeyCount()) {
+		var key = CoopCfgKeyAt(k)
+		if (StringPos("zsoverhaul.", key) == 1 && found < 10) {
+			build UiButton {
+				kitSounds = true
+				identifier = "zso setting " + String(found)
+				ltrb = [120, 212 + found * 72, 1192, 284 + found * 72]
+				fillAlpha = 0
+				borderSize = 0
+				lit = false
+				cfg = key
+				infoBox = info
+				isKey = (StringPos(":loot_key", key) > 0)
+				asking = false
+				want = ""
+				tries = 0
+				padDefault = (found == 0)
+				captureClick = "action"
+				help = ""
+				if (isKey) { help = "Hold this key and move the mouse over items to move them. Click, then press a letter. Mouse 3, 4 and 5 can be set on the bar under an open container." }
+				if (StringPos(":put_away", key) > 0) { help = "On: with a container or the stash open, the same key also puts the items of your bag away." }
+				if (StringPos(":drops", key) > 0) { help = "How often found gear is T1 to T5. Legendaries from bosses stay as they are." }
+				if (StringPos(":boss_chance", key) > 0) { help = "How many raids have a boss, the game's own ones too. One that a quest of yours needs is always there." }
+
+				click = fn {
+					CallInherited()
+					if (CoopConnected() && !CoopIsHost()) { return }
+					if (isKey) { asking = !asking } else { CoopCfgCycle(cfg) }
+				}
+				step = fn {
+					lit = (__stateHover || asking)
+					if (__stateHover) {
+						var t = help
+						if (CoopConnected() && !CoopIsHost()) { t = t + "\n\nThe host's settings count while you are connected." }
+						infoBox.label = t
+					}
+					if (asking) {
+						var all = ["A","B","C","D","E","G","H","I","K","L","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"]
+						var i = 0
+						while (i < ArrayLength(all)) {
+							if (KeyboardCheckPressed(all[i])) {
+								want = all[i]
+								tries = 0
+								asking = false
+							}
+							i += 1
+						}
+					}
+					// the game only offers "next value": step on until the wanted key is there
+					if (want != "") {
+						if (CoopCfgValue(cfg) == want || tries > 40) {
+							want = ""
+						} else {
+							CoopCfgCycle(cfg)
+							tries += 1
+						}
+					}
+				}
+				draw = fn { }	// the bar below is its only look
+
+				build UiRectangle {
+					fillAlpha = 1
+					fillColor = HexToDec("2BDFF6")	// the yellow of the game's own rows (blue, green, red)
+					borderAlpha = 0
+					ltrb = [0, 0, "100%", "100%"]
+					visible = false
+					step = fn { visible = parent.lit }
+				}
+				build UiText {
+					translateLabel = false
+					font = "font_munro_32px"
+					label = CoopCfgName(parent.cfg)
+					hAlign = "left"
+					xy = [16, 36]
+					step = fn {
+						if (parent.lit) { color = InvColour("ink") } else { color = c_white }
+					}
+				}
+				build UiText {
+					translateLabel = false
+					font = "font_munro_32px"
+					label = CoopCfgValue(parent.cfg)
+					hAlign = "right"
+					xy = [1040, 36]
+					step = fn {
+						if (parent.lit) { color = InvColour("ink") } else { color = HexToDec("2BDFF6") }
+						if (parent.asking) { label = "Press a letter" } else { label = CoopCfgValue(parent.cfg) }
+					}
+				}
+			}
+			found += 1
+		}
+		k += 1
+	}
+	if (found == 0) {
+		info.label = "No settings here. Switch the ZS Overhaul folders on under Mods & Workshop."
+	}
+
+	var bw = MenuBackWidth()
+	build UiButton {
+		kitSounds = true
+		identifier = "zso settings close"
+		ltrb = [96, 1004, 96 + bw, 1068]
+		fillAlpha = 0
+		borderSize = 0
+		captureClick = "action"
+		captureCast = ["back", "pause"]
+		click = fn {
+			CallInherited()
+			UiReplace("main frame", "ZS_vanilla/ui/mm_settings.ui")
+		}
+		draw = fn { MenuBackDraw(Translate("ui.back"), drawLeft, drawTop, drawRight, drawBottom, __stateHover, GetButton("action")) }
+	}
+}

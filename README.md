@@ -1,29 +1,46 @@
-# ZS Overhaul (v0.14.1, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.15.0, for ZERO Sievert 1.5.2)
 
 Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
+Then close the game and double-click `Screen files\Install screen files.bat`. See "Screen files" below.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
 The blueprint is not used up. Machined Gun Parts are sold by the traders.
 
-Hold H with a container or body open and move the mouse over items to pick them up (part of the Loot folder).
-To use another key, open any container, click the bar under its grid and press a letter or a mouse button
-(3 is the middle button, 4 and 5 are the side buttons). Click the bar again to cancel. The key is kept per save.
-It only picks up: mods have no safe way to put items into a container. Ctrl+click or double-click does that in the normal game.
+Screen files (the `Screen files` folder): a mod can't change the game's own screens, so this part changes four of the game's screen files.
+It gives you the bigger bag, putting items away with H, the settings page, and tracked items that lose their mark once you have enough.
+- Install: close the game, double-click `Install screen files.bat`. It looks for the game by itself and only changes files of game version 1.5.2.
+  The game's own files are kept in `ZS Overhaul backups` in the game folder. `Remove screen files.bat` puts them back.
+- For co-op, every player runs it. The game compares these files when somebody joins.
+- A game update, or "Verify" in Steam, takes the changes out again. Just run it again. If it says the game version is different, wait for a new
+  version of the overhaul. The mod works without the screen files too: the bag then has its normal size, and what lay in the extra rows moves up.
+- Start the game through Steam as always. Keep `Screen files` anywhere you like, it doesn't have to be in the game folder.
+
+Hold H (part of the Loot folder): with a container, a body or the stash open, move the mouse over items to pick them up. Over the items in your
+bag it puts them away. Without the screen files it only picks up from containers and bodies. Quest items only go into the stash.
+To use another key, open the settings page, or click the bar under a container's grid and press a letter or a mouse button (3 is the middle
+button, 4 and 5 are the side buttons).
+
+Settings page: Settings in the main menu or the pause menu, then the button "ZS Overhaul settings". It has the loot key, whether it also puts
+items away, how much tiered gear turns up, and how many raids have a boss. In co-op the host's settings count, only the loot key is your own.
+
+Tracked items: the heart and the yellow border go away once your bag, worn gear and stash cover everything that asks for the item, and come back
+when you have too few again. A trader's guns, ammo and attachments keep the mark.
 
 Tiers (the Tiers folder): found weapons, armor, backpacks and attachments can be T1 to T5, 10% to 50% better than normal.
 A badge in the corner shows the tier. A gun with an asterisk is normal but has an upgraded part (T1 to T3) you can take off.
 Each of the nine bosses has a 1% chance to drop a named legendary (T6, 60% better) weapon, and 1% for a named legendary backpack.
 Upgraded gear is only found: no recipes, not sold by traders. Rate of fire never changes, a mod can't set it for one single gun.
 Traders pay the normal price for tiered guns and armor. Lasers and torches have no tiers. Collection quests want normal items.
-To change the drop rates, edit the numbers at the top of `Mods/ZS Overhaul - Tiers/init.script`.
+For more or less of it, use the settings page. For anything finer, edit the numbers at the top of `Mods/ZS Overhaul - Tiers/init.script`.
 With the Tiers folder off, tiered guns and armor turn normal. The game sets tiered backpacks (with what is in them), upgraded
 attachments and legendaries aside in the save, and puts them in your stash in your own hideout when the folder is on again.
 
-Pockets: T1 to T6 backpacks have 8, 16, 24, 32, 40 or 48 extra slots. The game's own bag can't grow, so they are on a screen of their own:
-wear the backpack, right-click it and pick Open pockets. What is in the pockets has its normal weight and stays with that backpack when
-you take it off, drop it or lose it. If you sell the backpack, the items come back to your bag. Backpacks don't go into pockets.
-The number of rows is at the top of the Tiers `init.script`.
+Bigger bag: a T1 to T6 backpack makes the bag 1 to 6 rows bigger while you wear it, 8 slots a row. Scroll with the mouse wheel. If you change to a
+smaller backpack, rows with items in them stay until they are empty. Items the game hands out by itself (quest rewards, buying from a trader) only
+use the first 11 rows. A trade is then refused and nothing is lost: move something down and try again.
+Without the screen files the slots are pockets on a screen of their own: wear the backpack, right-click it and pick Open pockets. What is still in
+pockets from an older version stays there, and Open pockets is offered until they are empty. If you sell the backpack, the items come back.
 
 Weapon Looks (the Weapon Looks folder): new pictures and real names for all 72 guns and 291 attachments. It only changes looks and names,
 so it can be switched on or off at any time. Quest texts and other written text still use the game's own gun names.
@@ -43,7 +60,7 @@ Bosses (the Bosses folder): five big enemies with their own pictures (see `new-b
 How often there is a boss: about one raid in four, and never two at once. That covers the game's own bosses too (Lazar, Orel, Arman, Phantom,
 Kibba, Devil, Valentin, Dvornik, Commander Voss, Rot King), which the plain game puts in almost every raid. When a boss stays away, normal enemies
 or the new variants hold its spot. A boss that one of your active quests needs is always there. The bunker's vault boss is not part of this.
-Change `zsb_boss_chance` at the top of `Mods/ZS Overhaul - Bosses/init.script`. In co-op only the host's number counts.
+Change it on the settings page. In co-op only the host's choice counts.
 In co-op a dead one shows one of the game's own bodies, because the game can't send a mod's picture safely.
 
 Bunker (the Bunker folder): Object 12, a sealed bunker under the Industrial Area map. A message tells you which way the hatch lies when you
@@ -69,6 +86,7 @@ Co-op (the Co-op folder): when a player who joined sleeps, the clock moves for t
 In the plain game only the host's sleep does that. If several players sleep at the same moment, the longest sleep counts, they don't add up.
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
 
+New in v0.15.0: the screen files (bigger bag, H puts items away, settings page, tracked items). Loot, Tiers and Bosses folders are new too.
 New in v0.14.1: the Test Room folder is gone, the Bunker took its place. Delete `ZS Overhaul - Test Room` from your `Mods` folder. In co-op, every player does.
 New in v0.14.0: the Broodmother's nest, and each of our bosses keeps to its own maps (Bosses folder).
 New in v0.13.0: the Last Train folder. The other folders are unchanged.
@@ -106,3 +124,5 @@ The Co-op folder is written by hand: change its `init.script`, then run `node to
 Weapon Looks has its own too: `tools/build_looks.py <reference folder>` and `node tools/test_looks.js <reference folder>`. The pictures are
 drawn as text in `tools/looks/`, the names are in `tools/weapon_names.json` and `tools/build_looks.py`. The reference folder holds the
 game's own data and pictures, which are not in this repository.
+Screen files: change the `.ui` files in `Screen files/files`. After a game update, check the four edits in `screens.ps1` against the new files and
+replace the version and the checksums there. The script stops without changing anything while they don't match.

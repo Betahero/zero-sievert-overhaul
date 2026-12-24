@@ -173,9 +173,9 @@ for t,v in BODIES.items():
         CHESTS['human_%s_%s' % (t,size)] = (a,b)+v
 
 files = {}
-def meta(n, desc, tags):
+def meta(n, desc, tags, ver=VER):
     return ('[mod]\nname=ZS Overhaul - %s\ndescription=%s\nversion=%s\nauthor=Eriq\ntags=%s\nid=zsoverhaul.%s\ncoop=required\n\n'
-            % (n, desc, VER, tags, n.lower()))
+            % (n, desc, ver, tags, n.lower()))
 API = 'if ( ModApiGetVersion() < 5 ) {\n    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")\n    return\n}\n'
 
 rows = ''.join('    ["%s", %s, %s, %s],\n' % ((c,)+v) for c,v in CALIBERS.items()).rstrip(',\n')
@@ -665,7 +665,7 @@ for f in ('medication.json','injector.json','consumable.json'):
         if i in stacks and stacks[i] <= v['basic']['stack_max']: del stacks[i]
 stackrows = ''.join('if ( ItemExists("%s") ) { ItemSetStackLimit("%s",%d) }\n' % (i,i,n) for i,n in stacks.items())
 files['Loot'] = {
- 'meta.ini': meta('Loot','Less junk, fewer easy top finds, better rewards from danger.','loot,overhaul'),
+ 'meta.ini': meta('Loot','Less junk, fewer easy top finds, better rewards from danger. A key that moves items.','loot,overhaul','v0.15.0'),
  'init.script': '-- ZS Overhaul: Loot\n-- Quest containers are never touched.\n' + API + '''
 -- container, min items, max items, uncommon %%, rare %%, epic %%, legendary %%
 let _chests = [
@@ -682,7 +682,7 @@ while ( _i < ArrayLength(_chests) ) {
     _i += 1
 }
 
--- Hold the key and move the mouse over a container: every item it passes goes to the backpack.
+-- Hold the key and move the mouse over items: they go from the container to the backpack, or the other way round.
 -- Bigger stacks for medicine, injectors, food and drinks.
 %s
 zso_hovered = undefined
@@ -777,8 +777,21 @@ zso_letters = ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","
 zso_loot_key = "%s"
 zso_box_open = false
 zso_asking = false
-zso_bag_hover = false
+zso_bag_hover = undefined
+zso_bag_text = false
+zso_key_read = false
 zso_taken_key = false
+-- Moving items needs the overhaul's screen files (see "Screen files" in the README). 0 = not known yet, 1 = there, 2 = missing.
+-- Without them picking up still works the old way.
+zso_screens = 0
+zso_sent = undefined
+zso_sent_from_box = false
+zso_sent_steps = 0
+
+-- These show up on the overhaul's settings page, and in the host's list on the co-op screen.
+let _keys = ["A","B","C","D","E","G","H","I","K","L","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","Mouse 3","Mouse 4","Mouse 5"]
+CoopSettingRegister("loot_key",{ label: "Loot key", values: _keys, labels: _keys, default: "%s" })
+CoopSettingRegister("put_away",{ label: "Loot key also puts items away", values: [1,0], labels: ["On","Off"], default: 1 })
 
 -- Mouse buttons are "Mouse 3" (middle), "Mouse 4" and "Mouse 5" (side). Left and right already move items and open menus.
 zso_key_down = func(_key) {
@@ -788,30 +801,56 @@ zso_key_down = func(_key) {
     return KeyboardCheck(Ord(_key))
 }
 
+-- The key is each player's own. A player who joined a game would get the host's setting, so they use the copy in their save.
+zso_joined = func() {
+    return CoopIsActive() and CoopIsHost() == false
+}
+
+zso_read_key = func() {
+    let _saved = FileDataRead("zso_loot_key","%s")
+    if ( zso_joined() ) {
+        zso_loot_key = _saved
+        return
+    }
+    -- Before v0.15.0 the key was only kept in the save.
+    if ( FileDataRead("zso_key_moved",false) == false ) {
+        if ( FileDataExists("zso_loot_key") ) {
+            CoopSettingSet("loot_key",_saved)
+        }
+        FileDataWrite("zso_key_moved",true)
+    }
+    zso_loot_key = CoopGetSetting("loot_key")
+    if ( zso_loot_key != _saved ) {
+        FileDataWrite("zso_loot_key",zso_loot_key)
+    }
+}
+
 zso_set_key = func(_key) {
     zso_loot_key = _key
     FileDataWrite("zso_loot_key",_key)
+    if ( zso_joined() == false ) {
+        CoopSettingSet("loot_key",_key)
+    }
     zso_asking = false
 }
 
--- "other inventory" is an open container or body. The stash and traders have names of their own, so they are left alone.
+-- "other inventory" is an open container or body, "stash" is the stash. Traders are left alone.
 EventAssignFunction("inventory_item_hover",func(_loot,_where) {
-    if ( _where == "other inventory" ) {
+    if ( _where == "other inventory" or _where == "stash" ) {
         zso_hovered = _loot
     }
     if ( _where == "player inventory" ) {
-        zso_bag_hover = true
+        zso_bag_hover = _loot
     }
 })
 
 EventAssignFunction("container_opened",func(_chest,_id,_first) {
-    -- The key is kept per player and per save.
-    zso_loot_key = FileDataRead("zso_loot_key","%s")
+    zso_read_key()
     zso_box_open = true
     zso_asking = false
 })
 
--- The key button, under the container's grid. The game's own settings menu can't be given new rows.
+-- The key button, under the container's grid.
 EventAssignFunction("draw_gui",func() {
     if ( zso_box_open ) {
         if ( InventoryIsOpen() == false ) {
@@ -846,7 +885,7 @@ EventAssignFunction("draw_gui",func() {
             if ( MouseCheckButtonPressed(mb_side2) ) { zso_set_key("Mouse 5") }
         }
         let _text = "Loot key: " + zso_loot_key + ". Click to change"
-        if ( zso_bag_hover and zso_key_down(zso_loot_key) ) {
+        if ( zso_screens == 2 and zso_bag_text and zso_key_down(zso_loot_key) ) {
             _text = "Ctrl+click puts an item in"
         }
         if ( zso_asking ) {
@@ -855,7 +894,6 @@ EventAssignFunction("draw_gui",func() {
                 _text = "The game uses that one. Press another"
             }
         }
-        zso_bag_hover = false
         let _shade = "#292423"
         if ( _over or zso_asking ) {
             _shade = "#4A403C"
@@ -865,21 +903,101 @@ EventAssignFunction("draw_gui",func() {
     }
 })
 
+-- Asks the screen files to move the item. They answer on the item itself: 2 = done, 3 = no room, 4 = it has to stay.
+zso_send = func(_loot,_from_box) {
+    _loot.zso_move = 1
+    zso_sent = _loot
+    zso_sent_from_box = _from_box
+    zso_sent_steps = 0
+}
+
+zso_wait_answer = func() {
+    let _loot = zso_sent
+    let _answer = 1
+    if ( StructExists(_loot,"zso_move") ) {
+        _answer = _loot.zso_move
+    }
+    zso_sent_steps += 1
+    if ( _answer == 1 and zso_sent_steps < 15 and InventoryIsOpen() ) {
+        return
+    }
+    StructRemove(_loot,"zso_move")
+    zso_sent = undefined
+    if ( _answer > 1 ) {
+        zso_screens = 1
+        if ( _answer > 2 ) {
+            if ( _answer == 3 and zso_no_room == undefined ) {
+                if ( zso_sent_from_box ) {
+                    CoopNotice("No room in your backpack.",2)
+                } else {
+                    CoopNotice("No room in there.",2)
+                }
+            }
+            zso_no_room = _loot
+        }
+        return
+    }
+    if ( InventoryIsOpen() ) {
+        zso_screens = 2
+    }
+}
+
 ObjectAddScript("obj_player","step_normal_event",func(_player) {
     let _loot = zso_hovered
+    let _mine = zso_bag_hover
     zso_hovered = undefined
-    if ( zso_key_down(zso_loot_key) and zso_asking == false ) {
-        if ( _loot != undefined and InventoryIsOpen() ) {
-            if ( _loot != zso_no_room and _loot.quantity > 0 ) {
-                zso_pick_up(_loot)
+    zso_bag_hover = undefined
+    zso_bag_text = _mine != undefined
+    if ( InventoryIsOpen() == false ) {
+        zso_key_read = false
+    }
+    if ( zso_sent != undefined ) {
+        zso_wait_answer()
+        return
+    }
+    if ( _loot == undefined and _mine == undefined ) {
+        if ( zso_no_room != undefined and zso_key_down(zso_loot_key) == false ) {
+            zso_no_room = undefined
+        }
+        return
+    }
+    if ( InventoryIsOpen() == false or zso_asking ) {
+        return
+    }
+    let _stash = StashIsOpen()
+    -- Opening the stash is not an event, so the key is read at the first item the mouse meets there.
+    if ( _stash and zso_key_read == false ) {
+        zso_key_read = true
+        zso_read_key()
+    }
+    if ( zso_key_down(zso_loot_key) == false ) {
+        zso_no_room = undefined
+        return
+    }
+    if ( _loot != undefined ) {
+        if ( _loot != zso_no_room and _loot.quantity > 0 ) {
+            if ( zso_screens == 2 ) {
+                if ( _stash == false ) {
+                    zso_pick_up(_loot)
+                }
+            } else {
+                zso_send(_loot,true)
             }
         }
-    } else {
-        zso_no_room = undefined
+        return
+    }
+    if ( zso_screens == 2 or CoopGetSetting("put_away") != 1 ) {
+        return
+    }
+    if ( _mine != zso_no_room and _mine.quantity > 0 and (_stash or zso_box_open) ) {
+        -- Quest items may only go in the stash.
+        if ( _stash or (ItemIsQuestItem(_mine.item) == false and ItemCanBeSold(_mine.item)) ) {
+            zso_send(_mine,false)
+        }
     }
 })
 ShowDebugMessage("[ZS Overhaul] loot loaded")
-''' % (crow, stackrows, LOOT_KEY, LOOT_KEY)}
+''' % (crow, stackrows, LOOT_KEY, LOOT_KEY, LOOT_KEY)}
 
 s = '-- ZS Overhaul: Survival\n' + API + '\n-- Hunger and thirst fall more slowly in raids.\n'
 s += ''.join('StatDrainSet("%s",%s,"raid")\n' % x for x in DRAIN.items())

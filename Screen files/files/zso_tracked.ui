@@ -1,0 +1,225 @@
+// ZS Overhaul patch: takes the heart and the yellow outline off a tracked item once you have enough of it.
+// Made for ZERO Sievert 1.5.2. Loaded by one line at the end of inventory_exec_shared.ui, so it runs on the bag,
+// container, stash and trader screens.
+//
+// Enough = bag + worn + stash cover everything that asks for the item: all active quests and tracked recipes added up.
+// The game's own list of tracked items is not changed. The mark is back as soon as you have too few again, and the
+// tooltip still says what needs the item.
+build UiRectangle {
+	identifier = "zso tracked"
+	fillAlpha = 0
+	borderAlpha = 0
+	ltrb = [0, 0, 1, 1]
+
+	zsoTimer = 0
+	zsoOwned = {}		// item -> how many you have in the grids and slots of this screen
+	zsoHidden = {}		// item -> true when there is enough of it
+	zsoPage = undefined	// the stash page that is open
+	zsoPageSaved = []	// what the save has on that page. The game only saves a page when you leave it.
+
+	// Your own grids and slots. The table you sell from is not in here: those items are about to go.
+	zsoMine = ["player inventory", "weapon slot 1", "weapon slot 2", "armor slot", "backpack slot", "headset slot",
+		"quick slot 1", "quick slot 2", "quick slot 3", "quick slot 4", "quick slot 5", "quick slot 6"]
+	zsoOther = ["other inventory", "sell inventory", "buy inventory"]
+
+	// An item in a grid or a slot. The game's draw code (class_ui_item) asks GetDragging three times, looks up the mark
+	// right after the third, and then asks GetButton. For that one lookup it gets a stand-in that nothing tracks. So the
+	// game still draws all the rest itself: the cell, the hover colour, the green outline, the durability, the number.
+	zsoDrawItem = fn {
+		if (!zsoHide || !LootGetSeen(__lootStruct) || (GetAnyDragging() && __parent.GetType() == "class_ui_item_slot")) {
+			CallInherited()
+			return undefined
+		}
+		zsoLoot = __lootStruct
+		zsoAsked = 0
+		GetDragging = zsoDraggingAsked
+		GetButton = zsoButtonAsked
+		CallInherited()
+		__lootStruct = zsoLoot
+		GetDragging = zsoGetDragging
+		GetButton = zsoGetButton
+	}
+
+	zsoDraggingAsked = fn {
+		zsoAsked = zsoAsked + 1
+		if (zsoAsked == 3) {
+			__lootStruct = zsoNothing
+		}
+		return __stateDragging
+	}
+
+	zsoButtonAsked = fn(name) {
+		__lootStruct = zsoLoot
+		return zsoGetButton(name)
+	}
+
+	// An item on a trader's shelf (class_ui_loot_trader). Its draw code has no such gap, so an item without a mark is
+	// drawn here, the way the game does it. While you point at it, the game draws it and the heart shows.
+	// Guns, ammo and attachments are always left to the game, because it gives them a green outline when they fit.
+	zsoDrawShelf = fn {
+		CallInherited()
+	}
+
+	zsoShelfBody = fn {
+		var kind = LootGetCategory(__lootStruct)
+		if (!zsoHide || GetButton() || GetHover() || !CanBuy() || kind == "weapon" || kind == "ammo" || kind == "w_mod" || kind == "container") {
+			zsoGameBody()
+			return undefined
+		}
+		DrawSpriteStretchedExt(s_1pixel, 0, __drawLeft, __drawTop, __drawRight - __drawLeft, __drawBottom - __drawTop, 4343886, 1)
+		LootDraw(__lootStruct, __drawLeft, __drawTop, undefined, 4, color, alpha)
+		if (__lootStruct.quantity > 1) {
+			var amount = String(__lootStruct.quantity)
+			MenuPolishTextDraw(amount, __drawRight, __drawBottom - 7, "font_munro_32px", 0, true)
+			MenuPolishTextDraw(amount, __drawRight, __drawBottom - 11, "font_munro_32px", c_white, true)
+		}
+	}
+
+	zsoPrepare = fn(item) {
+		if (item.zsoReady != true) {
+			item.zsoReady = true
+			item.zsoHide = false
+			item.zsoNothing = { item : "no_item" }
+			item.zsoGetDragging = item.GetDragging
+			item.zsoGetButton = item.GetButton
+			item.zsoDraggingAsked = zsoDraggingAsked
+			item.zsoButtonAsked = zsoButtonAsked
+			if (item.GetType() == "class_ui_item") {
+				item.draw = zsoDrawItem
+			}
+			if (item.GetType() == "class_ui_loot_trader") {
+				item.zsoGameBody = item.__DrawBody
+				item.__DrawBody = zsoShelfBody
+				item.draw = zsoDrawShelf	// only there so that zsoShelfBody runs as this item
+			}
+		}
+	}
+
+	// Is there enough of this item? Looked up once per item, until the next count.
+	zsoEnough = fn(id) {
+		if (!ItemIsTracked(id)) {
+			return false
+		}
+		if (zsoHidden[id] == undefined) {
+			var asks = ItemTrackedGetArray(id)
+			var need = 0
+			var i = 0
+			while (i < ArrayLength(asks)) {
+				need += asks[i].item_req_n
+				i += 1
+			}
+			var have = StashGetTotalOfAnItem(id)
+			i = 0
+			while (i < ArrayLength(zsoPageSaved)) {
+				if (zsoPageSaved[i].item == id) {
+					have -= zsoPageSaved[i].quantity
+				}
+				i += 1
+			}
+			if (zsoOwned[id] != undefined) {
+				have += zsoOwned[id]
+			}
+			zsoHidden[id] = (have >= need)
+		}
+		return zsoHidden[id]
+	}
+
+	zsoCount = fn(grid) {
+		var i = 0
+		while (i < ArrayLength(grid.__children)) {
+			var loot = grid.__children[i].__lootStruct
+			if (IsStruct(loot)) {
+				if (zsoOwned[loot.item] == undefined) {
+					zsoOwned[loot.item] = 0
+				}
+				zsoOwned[loot.item] = zsoOwned[loot.item] + loot.quantity
+			}
+			i += 1
+		}
+	}
+
+	zsoMark = fn(grid) {
+		var i = 0
+		while (i < ArrayLength(grid.__children)) {
+			var item = grid.__children[i]
+			if (IsStruct(item.__lootStruct)) {
+				zsoPrepare(item)
+				item.zsoHide = zsoEnough(item.__lootStruct.item)
+			}
+			i += 1
+		}
+	}
+
+	// Opening a page puts 0 in data.stash_page_index. The -1 written here tells a page that was just read from the save
+	// from one that was only sorted. (The icon picker writes there too, but then the old items are still there.)
+	zsoReadPage = fn(grid) {
+		if (data.stash_page == undefined) {
+			zsoPage = undefined
+			zsoPageSaved = []
+			return undefined
+		}
+		if (data.stash_page == zsoPage && data.stash_page_index == -1) {
+			return undefined
+		}
+		var i = 0
+		var old = false
+		var saved = []
+		while (i < ArrayLength(grid.__children)) {
+			if (grid.__children[i].zsoReady == true) {
+				old = true
+			}
+			ArrayPush(saved, grid.__children[i].__lootStruct)
+			i += 1
+		}
+		data.stash_page_index = -1
+		if (data.stash_page != zsoPage || !old) {
+			zsoPage = data.stash_page
+			zsoPageSaved = saved
+			zsoTimer = 0
+		}
+	}
+
+	step = fn {
+		var other = UiFindRelaxed("other inventory")
+		if (IsStruct(other)) {
+			zsoReadPage(other)
+		}
+
+		var i = 0
+		var grid = undefined
+		// count again about ten times a second
+		if (zsoTimer <= 0) {
+			zsoTimer = 5
+			zsoOwned = {}
+			zsoHidden = {}
+			while (i < ArrayLength(zsoMine)) {
+				grid = UiFindRelaxed(zsoMine[i])
+				if (IsStruct(grid)) {
+					zsoCount(grid)
+				}
+				i += 1
+			}
+			if (zsoPage != undefined && IsStruct(other)) {
+				zsoCount(other)
+			}
+		}
+		zsoTimer -= 1
+
+		i = 0
+		while (i < ArrayLength(zsoMine)) {
+			grid = UiFindRelaxed(zsoMine[i])
+			if (IsStruct(grid)) {
+				zsoMark(grid)
+			}
+			i += 1
+		}
+		i = 0
+		while (i < ArrayLength(zsoOther)) {
+			grid = UiFindRelaxed(zsoOther[i])
+			if (IsStruct(grid)) {
+				zsoMark(grid)
+			}
+			i += 1
+		}
+	}
+}
