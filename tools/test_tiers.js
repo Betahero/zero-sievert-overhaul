@@ -10,7 +10,8 @@ let clock=0,slowest=0,rnd=Math.random,rolls=null,worn,ready=false;const ev={},fl
 const setw=k=>(i,v)=>{num(v);need(i).weapon[k]=v},getw=k=>i=>need(i).weapon[k],setb=k=>(i,v)=>{num(v);need(i).backpack[k]=v},setm=k=>(i,v)=>{need(i).basic[k]=v}
 const copy=v=>JSON.parse(JSON.stringify(v)),md=l=>l.mod_data=l.mod_data||{}
 const STATS={weapon:['damage','accuracy','recoil','ergonomics','reload_time'],armor:['class','fragility','melee','radiation','anomaly']}
-const g={ModApiGetVersion:()=>5,ShowMessage:s=>assert.fail(s),ShowDebugMessage:()=>{},String:v=>Number.isFinite(v)&&!Number.isInteger(v)?v.toFixed(2):String(v),Round:Math.round,Ceil:Math.ceil,ArrayLength:a=>a.length,ArrayPush:(a,v)=>{a.push(v)},
+const ammo=load('ammo.json')
+const g={ObjectGetAllInstances:r=>r&&typeof r==='object'?[r]:[],ModApiGetVersion:()=>5,ShowMessage:s=>assert.fail(s),ShowDebugMessage:()=>{},String:v=>Number.isFinite(v)&&!Number.isInteger(v)?v.toFixed(2):String(v),Round:Math.round,Ceil:Math.ceil,ArrayLength:a=>a.length,ArrayPush:(a,v)=>{a.push(v)},
  ItemExists:i=>i in I,ItemGetName:i=>need(i).basic.name,ItemGetCategory:i=>need(i).basic.category,ItemGetPriceValue:i=>need(i).basic.value,
  ItemSetName:setm('name'),ItemSetDescription:setm('description'),ItemSetPriceValue:setm('value'),ItemSetWeight:setm('weight'),
  ItemSetSpriteInventory:(i,s)=>{assert(spr.has(s),s);need(i).basic.sprite_inv=s},ItemSetSpriteIngame:(i,s)=>{assert(spr.has(s),s);need(i).basic.sprite_ingame=s},
@@ -47,6 +48,7 @@ let src=fs.readFileSync(path.join(DIR,'init.script'),'utf8').replace(/^\s*--.*$/
  .replace(/while \( (.*) \) \{/g,'while ( __tick(__t) && ($1) ) {').replace(/function\(([^)]*)\) \{/g,'function($1) { const __t=__now();')
 vm.runInContext('(function(){const __t=__now();'+src+'})()',g,{filename:'Tiers'})
 console.log('longest single loop at load:',slowest.toFixed(0),'simulated ms, at 1 ms per new item')
+const poolAtLoad={};for(const[i,v]of Object.entries(I))if(v.weapon)poolAtLoad[i]=Object.keys(I).filter(m=>I[m].weapon_mod&&(I[m].weapon_mod.weapon_all||I[m].weapon_mod.weapon_id.includes(i)))
 const made=Object.keys(I).filter(i=>!(i in base)),mods=made.filter(i=>I[i].basic.category==='w_mod')
 // Event functions must not use a "let" of the script itself: the game can't see those there. Checked on the text.
 const raw=fs.readFileSync(path.join(DIR,'init.script'),'utf8'),lets=[...raw.matchAll(/^let (\w+)/gm)].map(m=>m[1]),inside=raw.split('\n').filter(l=>/^\s/.test(l)).join('\n')
@@ -63,8 +65,23 @@ for(const i of mods){const t=+i[5],b=i.slice(7),m=I[i].weapon_mod,o=base[b].weap
  for(const k in o.handguard)assert.deepStrictEqual(m.handguard[k],o.handguard[k].x===undefined?0:{x:o.handguard[k].x,y:o.handguard[k].y},i)
  if(o.type==='handguard')assert(Object.keys(m.handguard).length===Math.min(4,Object.keys(o.handguard).length+(t>4?2:t>2?1:0)),i)}
 for(const i of made.filter(i=>I[i].basic.category==='backpack')){const t=+i[5],o=base[i.slice(7)].backpack,b=I[i].backpack;assert(b.weight>o.weight&&b.ergonomic>=o.ergonomic&&b.movement_speed>=o.movement_speed,i);assert(Math.abs(b.weight-o.weight*(1+t/10))<=.051,i);assert.strictEqual(b.sprite_game,o.sprite_game)}
-// boss drops: 1% for a weapon, 1% for a backpack
-assert.strictEqual(Object.keys(drops).length,9);for(const c in drops)for(const k of['weapon','backpack']){const s=drops[c].filter(d=>I[d[0]].basic.category===k).reduce((a,d)=>a+d[1],0);assert(Math.abs(s-1)<.01,c+k+s)}
+// boss bodies: 1% for a legendary backpack, and never a second gun
+assert.strictEqual(Object.keys(drops).length,9);for(const c in drops)for(const[k,w]of[['weapon',0],['backpack',1]]){const s=drops[c].filter(d=>I[d[0]].basic.category===k).reduce((a,d)=>a+d[1],0);assert(Math.abs(s-w)<.01,c+k+s)}
+// legendary guns: rolled when the boss is made, 1% each, by the game's own steps (npc_setup, npc_setup_weapon)
+{const npcs=load('npc.json'),got={},M=400000,seed=()=>Math.floor(Math.random()*4294967296)
+ // what the game would let an enemy put on a gun: read once all scripts have run, before any raid
+ assert(poolAtLoad.zso_t6_rpk.length>5);for(const n of g.zso_guns)assert.deepStrictEqual(poolAtLoad['zso_t6_'+n[0]],poolAtLoad[n[0]],n[0])
+ for(const id of new Set(g.zso_boss_guns.map(r=>r[0]))){const own=npcs[id].arma,names=g.zso_boss_guns.filter(r=>r[0]===id).map(r=>r[1]);let n=0;const by={}
+  for(let k=0;k<M;k++){const v={weapon:own,armor:'no_item',backpack:'no_item',ammo:''},r=fl.npc_loadout(v,{npc_id:id,weapon_seed:seed()})||v
+   if(r.weapon!==own){n++;by[r.weapon]=(by[r.weapon]||0)+1;assert(names.includes(r.weapon));const cal=I[r.weapon].weapon.caliber
+    assert.strictEqual(r.ammo,r.weapon==='zso_t6_barret_m82'?'ammo_50bmg_standard':'');if(r.ammo)assert.strictEqual(ammo[r.ammo].ammo.caliber,cal)}else assert.strictEqual(v.ammo,'')}
+  got[id]=(100*n/M).toFixed(2);assert(Math.abs(100*n/M-1)<.1,id+n);for(const w of names)assert(Math.abs(by[w]/n-1/names.length)<.06,w)}
+ console.log('bosses with their legendary gun %',JSON.stringify(got))
+ // nobody else gets one, and the luck number still counts
+ for(const id of['bandit_novice','horizon_contractor','zso_warden'])for(const s of[0,1,500])assert.strictEqual(fl.npc_loadout({weapon:'akm'},{npc_id:id,weapon_seed:s}),undefined)
+ g.zso_legend_luck=100;assert.strictEqual(fl.npc_loadout({weapon:'rpk'},{npc_id:'killa',weapon_seed:99999}).weapon,'zso_t6_rpk');g.zso_legend_luck=0;assert.strictEqual(fl.npc_loadout({weapon:'rpk'},{npc_id:'killa',weapon_seed:0}),undefined);g.zso_legend_luck=1
+ // the bullets of a boss hit 60% harder with it. Normal guns, other enemies and players with the same gun don't.
+ const hit=(npc_id,weapon_used)=>fl.player_damage(20,{},{npc_id,weapon_used},'human_gunfire');assert.strictEqual(hit('killa','zso_t6_rpk'),32);assert.strictEqual(hit('killa','rpk'),undefined);assert.strictEqual(hit('dummy','zso_t6_rpk'),undefined)}
 // what is in a container
 const gun=i=>{const m={};for(const k of['stock','grip','barrel','handguard','magazine','brake','scope','att_1'])m[k]='no_item';Object.assign(m,base[i].weapon.mods||base[i].weapon.default_mods||{});return m}
 const mk=(i,s=false)=>{const l={item:i,quantity:1,seen:s};if(need(i).basic.category==='weapon')l.mods={...gun(i.replace('zso_t6_','')),magazine:'mod_ak74_magazine_60',stock:'mod_ak74_stock_2'};return l}
@@ -88,7 +105,7 @@ still('quest_box',mk('akm'));still('prologue_equipment',mk('akm'));still('bandit
 let l=mk('backpack1');ev.loot_generated({},'bandit',[l]);still('bandit',l)
 for(const i of Object.keys(base))if(i!=='bandage')ev.loot_generated({},'bandit',[i==='no_weapon'?mk('akm'):mk(i)])
 // legendaries keep their name, glow, and show it in the tooltip; the asterisk goes with the last good part
-for(const c in drops)for(const[i]of drops[c]){l=mk(i);ev.loot_generated({},c,[l]);assert.strictEqual(l.item,i);assert.strictEqual(l.badge,'zso_badge_6');if(l.mods)assert(l.colour&&fl.item_tooltip_lines([],l)[0].startsWith('LEGENDARY'))}
+for(const[c,i]of[...Object.keys(drops).flatMap(c=>drops[c].map(d=>[c,d[0]])),...g.zso_boss_guns]){l=mk(i);ev.loot_generated({},c,[l]);assert.strictEqual(l.item,i);assert.strictEqual(l.badge,'zso_badge_6');if(l.mods)assert(l.colour&&fl.item_tooltip_lines([],l)[0].startsWith('LEGENDARY'))}
 rnd=(q=>()=>q.length>1?q.shift():q[0])([.99,0,0,0]);l=mk('akm');ev.loot_generated({},'bandit',[l]);assert.strictEqual(l.badge,'zso_badge_star');assert.strictEqual(fl.item_tooltip_lines([],l).length,1);assert(fl.item_tooltip_lines([],l)[0].startsWith('* T1 '));for(const k in l.mods)l.mods[k]='no_item';assert.strictEqual(fl.item_tooltip_lines([],l).length,0);assert.strictEqual(l.badge,undefined)
 // ---- pockets ----
 const P=(item,x,y,rotation=0,quantity=1)=>({item,quantity,durability:100,x:x*16,y:y*16,rotation}),count=(...a)=>a.flat().reduce((n,l)=>n+l.quantity,0)

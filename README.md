@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.15.1, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.15.2, for ZERO Sievert 1.5.2)
 
 Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -29,7 +29,8 @@ when you have too few again. A trader's guns, ammo and attachments keep the mark
 
 Tiers (the Tiers folder): found weapons, armor, backpacks and attachments can be T1 to T5, 10% to 50% better than normal.
 A badge in the corner shows the tier. A gun with an asterisk is normal but has an upgraded part (T1 to T3) you can take off.
-Each of the nine bosses has a 1% chance to drop a named legendary (T6, 60% better) weapon, and 1% for a named legendary backpack.
+Each of the game's nine bosses has a 1% chance to carry a named legendary (T6, 60% better) weapon, and 1% to drop a named legendary backpack.
+A boss with a legendary weapon fights with it, hits 60% harder, and leaves that same gun behind.
 Upgraded gear is only found: no recipes, not sold by traders. Rate of fire never changes, a mod can't set it for one single gun.
 Traders pay the normal price for tiered guns and armor. Lasers and torches have no tiers. Collection quests want normal items.
 For more or less of it, use the settings page. For anything finer, edit the numbers at the top of `Mods/ZS Overhaul - Tiers/init.script`.
@@ -87,6 +88,7 @@ Co-op (the Co-op folder): when a player who joined sleeps, the clock moves for t
 In the plain game only the host's sleep does that. If several players sleep at the same moment, the longest sleep counts, they don't add up.
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
 
+New in v0.15.2: a boss that has a legendary weapon fights with it, before it only sat in the loot (Tiers folder). Every player needs the update.
 New in v0.15.1: Object 12 keycards are much rarer. Before, three traders each had two of them every morning (Bunker folder).
 New in v0.15.0: the screen files (bigger bag, H puts items away, settings page, tracked items). Loot, Tiers and Bosses folders are new too.
 New in v0.14.1: the Test Room folder is gone, the Bunker took its place. Delete `ZS Overhaul - Test Room` from your `Mods` folder. In co-op, every player does.
