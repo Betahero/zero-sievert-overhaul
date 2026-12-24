@@ -12,6 +12,12 @@ if ( ModApiGetVersion() < 5 ) {
 -- false: the hatch opens without a keycard
 zsk_keycard = true
 zsk_price = 45000
+-- the days of the month on which the Bar has one keycard for sale. The traders restock at 7 in the morning.
+zsk_shop_days = [7,14,21,28]
+-- chance in percent to find one: on each of the game's bosses, on The Warden, in a safe
+zsk_boss_chance = 3
+zsk_warden_chance = 5
+zsk_safe_chance = 0.3
 -- the maps with the bunker. Others: MAP_forest, MAP_makeshift_camp, MAP_swamp, MAP_mall, MAP_zaton
 zsk_maps = [MAP_industrial_area]
 -- walking distance from the train to the hatch, in steps of 32 pixels: nearest, farthest
@@ -340,19 +346,35 @@ let _drop = func(_chest,_item,_chance) {
     }
 }
 if ( zsk_keycard ) {
-    TraderAddItem("bar","zsk_keycard",1)
-    TraderAddItem("faction1","zsk_keycard",1)
-    TraderAddItem("crimson_trader_1","zsk_keycard",1)
-    _drop("bandit_boss_lazar","zsk_keycard",10)
-    _drop("bandit_boss_valentin","zsk_keycard",10)
-    _drop("bandit_boss_outpost","zsk_keycard",10)
-    _drop("killa","zsk_keycard",15)
-    _drop("arman","zsk_keycard",15)
-    _drop("boss_condo","zsk_keycard",15)
-    _drop("phantom","zsk_keycard",15)
-    _drop("zso_drop_warden","zsk_keycard",20)
-    _drop("safe","zsk_keycard",2)
+    _drop("bandit_boss_lazar","zsk_keycard",zsk_boss_chance)
+    _drop("bandit_boss_valentin","zsk_keycard",zsk_boss_chance)
+    _drop("bandit_boss_outpost","zsk_keycard",zsk_boss_chance)
+    _drop("killa","zsk_keycard",zsk_boss_chance)
+    _drop("arman","zsk_keycard",zsk_boss_chance)
+    _drop("boss_condo","zsk_keycard",zsk_boss_chance)
+    _drop("phantom","zsk_keycard",zsk_boss_chance)
+    _drop("zso_drop_warden","zsk_keycard",zsk_warden_chance)
+    _drop("safe","zsk_keycard",zsk_safe_chance)
 }
+
+-- A trader's list has no days, so this puts the card on it and takes it off again.
+zsk_for_sale = false
+zsk_stock = func(_day) {
+    let _today = zsk_keycard and ArrayContains(zsk_shop_days,_day)
+    if ( _today != zsk_for_sale ) {
+        zsk_for_sale = _today
+        if ( _today ) {
+            -- The game multiplies the number by the difficulty setting and rounds up. A tenth always ends up as one.
+            TraderAddItem("bar","zsk_keycard",0.1)
+        } else {
+            TraderRemoveItem("bar","zsk_keycard")
+        }
+    }
+}
+-- Sleeping past midnight changes the day right before the traders restock.
+EventAssignFunction("day_changed",func(_old,_new) {
+    zsk_stock(_new)
+})
 
 -- ---------------- the vault's own containers ----------------
 -- The Tiers part gives everything in a container named "zso_vault..." better odds.
@@ -774,7 +796,7 @@ zsk_place = func() {
             return
         }
         if ( zsk_keycard and InventoryItemExists("zsk_keycard") == false ) {
-            CoopNotice("The hatch is locked. It needs an Object 12 keycard: ask the traders, or search bosses and safes.",6)
+            CoopNotice("The hatch is locked. It needs an Object 12 keycard. The Bar sells one every seventh day. Bosses and safes rarely have one.",6)
             return
         }
         CoopCallHost("open",zsk_code,func(_answer,_ok) {
@@ -1050,6 +1072,7 @@ zsk_tell = func() {
 }
 
 zsk_second = func() {
+    zsk_stock(TimeGetDay())
     if ( zsk_ready == false or GameIsInRaid() == false ) {
         return
     }
@@ -1109,13 +1132,16 @@ zsk_siren_left = func() {
     return zsk_siren_time - zsk_alarm
 }
 
+zsk_clock = func() {
+    if ( TimerExists(zsk_timer) == false ) {
+        zsk_timer = TimerCreate(1,func(_t) { zsk_second() },true)
+    }
+}
 EventAssignFunction("enter_raid",func() {
     if ( zsk_ready and CoopIsAuthority() ) {
         zsk_enemies()
     }
-    if ( TimerExists(zsk_timer) == false ) {
-        zsk_timer = TimerCreate(1,func(_t) { zsk_second() },true)
-    }
+    zsk_clock()
 })
 EventAssignFunction("exit_train",func() {
     zsk_outside = true
@@ -1123,6 +1149,8 @@ EventAssignFunction("exit_train",func() {
 EventAssignFunction("enter_hub",func() {
     zsk_leave()
     zsk_reset()
+    zsk_stock(TimeGetDay())
+    zsk_clock()
 })
 
 -- Red light that comes and goes while the siren runs.

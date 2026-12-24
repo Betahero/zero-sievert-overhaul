@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.15.0, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.15.1, for ZERO Sievert 1.5.2)
 
 Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -64,12 +64,13 @@ Change it on the settings page. In co-op only the host's choice counts.
 In co-op a dead one shows one of the game's own bodies, because the game can't send a mod's picture safely.
 
 Bunker (the Bunker folder): Object 12, a sealed bunker under the Industrial Area map. A message tells you which way the hatch lies when you
-leave the train. It moves from raid to raid, and it opens with an Object 12 keycard: 45,000 at the Bar, Green Army and Crimson traders (it shows
-up when they restock), or a rare find on bosses and in safes. One card opens the hatch once, for everybody in the raid.
+leave the train. It moves from raid to raid, and it opens with an Object 12 keycard. The Bar has one for 45,000
+on the 7th, 14th, 21st and 28th day of the month, after the 7:00 restock. Otherwise it is a rare find: 3% on the game's own bosses, 5% on The
+Warden, 0.3% in a safe. One card opens the hatch once, for everybody in the raid.
 Behind it: a guard post held by armored bandits, dark labs full of mutants, and a vault. Opening the vault wakes The Warden or the Broodmother and
 sets off an alarm: three groups of guards arrive in the rooms behind you, the last one with a Juggernaut. The vault holds two containers of its own
 with good guns, armor and backpacks. About half of that gear is T1 to T5 (needs the Tiers folder), and blueprints turn up too.
-To play without the keycard, set `zsk_keycard = false` at the top of `Mods/ZS Overhaul - Bunker/init.script`. The price, the maps, the darkness
+To play without the keycard, set `zsk_keycard = false` at the top of `Mods/ZS Overhaul - Bunker/init.script`. The price, the sale days, the odds, the maps, the darkness
 and the alarm times are there as well. In co-op everybody needs the same numbers.
 
 Last Train (the Last Train folder): a freight yard around the train stop of the Industrial Area map. Use the red station phone near the train to call
@@ -86,6 +87,7 @@ Co-op (the Co-op folder): when a player who joined sleeps, the clock moves for t
 In the plain game only the host's sleep does that. If several players sleep at the same moment, the longest sleep counts, they don't add up.
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
 
+New in v0.15.1: Object 12 keycards are much rarer. Before, three traders each had two of them every morning (Bunker folder).
 New in v0.15.0: the screen files (bigger bag, H puts items away, settings page, tracked items). Loot, Tiers and Bosses folders are new too.
 New in v0.14.1: the Test Room folder is gone, the Bunker took its place. Delete `ZS Overhaul - Test Room` from your `Mods` folder. In co-op, every player does.
 New in v0.14.0: the Broodmother's nest, and each of our bosses keeps to its own maps (Bosses folder).
