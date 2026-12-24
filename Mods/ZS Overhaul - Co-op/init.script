@@ -1,0 +1,105 @@
+-- ZS Overhaul: Co-op
+-- In the plain game only the host's sleep moves the clock: a guest wakes up rested, but no time has passed.
+-- Here a guest's sleep moves the clock for the whole squad. The game itself then sends the host's clock to everybody.
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+-- No "let" for these: event functions can only see mod variables.
+zsc_timer = 0
+-- the clock when this player fell asleep, 0 while awake
+zsc_from = 0
+
+-- The clock as whole minutes. Counted from the date, because the game's own number differs between time zones.
+zsc_clock = func() {
+    let _year = TimeGetYear()
+    let _month = TimeGetMonth()
+    if ( _month < 3 ) {
+        _year = _year - 1
+        _month = _month + 12
+    }
+    let _days = 365 * _year + Floor(_year / 4) - Floor(_year / 100) + Floor(_year / 400) + Floor((153 * (_month - 3) + 2) / 5) + TimeGetDay()
+    return _days * 1440 + Floor(TimeGetHour()) * 60 + TimeGetMinute()
+}
+
+zsc_time_text = func() {
+    let _minute = String(TimeGetMinute())
+    if ( TimeGetMinute() < 10 ) {
+        _minute = "0" + _minute
+    }
+    let _hour = String(Floor(TimeGetHour()))
+    if ( TimeGetHour() < 10 ) {
+        _hour = "0" + _hour
+    }
+    return _hour + ":" + _minute
+}
+
+-- The black screen of a sleep takes about three seconds, so this always sees it.
+zsc_watch = func() {
+    if ( GetInstanceOfObject("obj_sleep_fade") == -1 ) {
+        zsc_from = 0
+        return
+    }
+    if ( zsc_from == 0 ) {
+        zsc_from = zsc_clock()
+    }
+}
+
+zsc_start = func() {
+    if ( TimerExists(zsc_timer) == false ) {
+        zsc_timer = TimerCreate(0.1,func(_t) { zsc_watch() },true)
+    }
+}
+EventAssignFunction("enter_hub",func() { zsc_start() })
+EventAssignFunction("enter_raid",func() { zsc_start() })
+
+-- The host answers this one. The clock moves to the time the sleeper wakes up, so two players who sleep at the same
+-- moment don't add up.
+CoopHandleCall("slept",func(_slot,_a) {
+    if ( GameIsInRaid() and _a.raid == false ) {
+        return { moved : false }
+    }
+    let _add = _a.from + _a.m - zsc_clock()
+    if ( _a.m <= 0 or _a.m > 1440 or _add > 1440 ) {
+        return { moved : false }
+    }
+    if ( _add > 0 ) {
+        TimeAdvance(_add * 60)
+        let _time = zsc_time_text()
+        CoopNotice(CoopGetPlayerName(_slot) + " slept. The time is now " + _time + ".",5)
+        CoopSend("woke",{ slot : _slot, time : _time })
+    }
+    return { moved : true, time : zsc_time_text() }
+})
+
+-- The others in the squad hear about it too.
+CoopChannelRegister("woke")
+CoopOnMessage("woke",func(_from,_a) {
+    if ( _a.slot != CoopGetLocalSlot() ) {
+        CoopNotice(CoopGetPlayerName(_a.slot) + " slept. The time is now " + _a.time + ".",5)
+    }
+})
+
+EventAssignFunction("sleep_completed",func(_player,_minutes) {
+    let _start = zsc_from
+    zsc_from = 0
+    -- alone and on the host the game has already moved the clock
+    if ( CoopIsActive() == false or CoopIsAuthority() ) {
+        return
+    }
+    if ( _start == 0 ) {
+        _start = zsc_clock()
+    }
+    CoopCallHost("slept",{ from : _start, m : _minutes, raid : GameIsInRaid() },func(_answer,_ok) {
+        if ( _ok == false ) {
+            CoopNotice("The host didn't answer, so the squad's clock stays as it is. Does the host have the Co-op folder?",6)
+            return
+        }
+        if ( _answer.moved ) {
+            CoopNotice("The squad's clock is now " + _answer.time + ".",4)
+        } else {
+            CoopNotice("The host is in a raid, so your sleep doesn't move the clock.",6)
+        }
+    })
+})
