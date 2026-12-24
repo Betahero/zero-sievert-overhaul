@@ -1,6 +1,6 @@
-# ZS Overhaul (v0.14.0, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.14.1, for ZERO Sievert 1.5.2)
 
-Install: copy the twelve folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
+Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
@@ -69,11 +69,7 @@ Co-op (the Co-op folder): when a player who joined sleeps, the clock moves for t
 In the plain game only the host's sleep does that. If several players sleep at the same moment, the longest sleep counts, they don't add up.
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
 
-Test Room (the Test Room folder): a plain underground room for trying out walls before the real bunker is built. No key and no loot.
-On the Forest, Makeshift Camp, Industrial Area and Swamp maps an open hatch lies near the train. Two ghouls wait in the left
-part and a bandit in the right part, and they are sent to you every 15 seconds. The box on the left of the screen shows a room
-code. In co-op it also says if your room is the same as the host's. Switch the folder off when you don't need it.
-
+New in v0.14.1: the Test Room folder is gone, the Bunker took its place. Delete `ZS Overhaul - Test Room` from your `Mods` folder. In co-op, every player does.
 New in v0.14.0: the Broodmother's nest, and each of our bosses keeps to its own maps (Bosses folder).
 New in v0.13.0: the Last Train folder. The other folders are unchanged.
 New in v0.12.0: bosses in about one raid in four instead of every raid, other enemies in the empty spots (Bosses folder).
@@ -104,7 +100,6 @@ six new human squads, those squads show up about twice as often, and blueprints 
 Tune: change the numbers at the top of `tools/build.py`, run it, then run `tools/test_scripts.js`.
 The Tiers folder has its own pair: `tools/build_tiers.py` and `tools/test_tiers.js`.
 The Bosses folder too: `tools/build_bosses.py` and `tools/test_bosses.js`. Its pictures are drawn by `tools/bosses/art.py`.
-The Test Room folder: draw the plan in `tools/build_room.py`, run it, then run `node tools/test_room.js`.
 The Bunker folder: draw the plan in `tools/build_bunker.py`, run it, then run `node tools/test_bunker.js`. Its pictures are drawn by `tools/bunker/props.py`.
 The Last Train folder: draw the depot's plan in `tools/build_last_train.py`, run it, then run `node tools/test_last_train.js`. Its pictures are drawn by `tools/last_train/pictures.py`.
 The Co-op folder is written by hand: change its `init.script`, then run `node tools/test_coop.js`.
