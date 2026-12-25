@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(HERE, 'last_train'))
 import pictures
 from pictures import PICS, PROPS, png
 from plan import Plan
-OUT, VER = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Last Train'), 'v0.13.0'
+OUT, VER = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Last Train'), 'v0.15.4'
 
 # ---------------- the depot's plan ----------------
 # '#' wall (at least four tiles tall). L ladder, * lamp. People: G guard, B breacher, M marksman.

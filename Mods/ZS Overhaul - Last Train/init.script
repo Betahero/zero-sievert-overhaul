@@ -518,14 +518,11 @@ zsl_choose = func(_near,_far,_wide,_tall,_taken,_apart) {
 -- The hatches of Object 12 and of the test room. The test room's comes later, but always close below the train.
 zsl_hatches = func() {
     ArrayPush(zsl_busy,[zsl_home_x - 40,zsl_home_y + 104])
-    let _one = zsl_get("zsk_thing")
-    if ( _one == undefined ) {
-        return
-    }
-    let _all = ObjectGetAllInstances(_one.object_index)
+    -- GetInstanceOfObject stops the game for things that a mod made, so look through all of them here.
+    let _all = ObjectGetAllInstances(obj_mod_generic)
     let _n = 0
     while ( _n < ArrayLength(_all) ) {
-        if ( _all[_n].y < zsl_deep ) {
+        if ( _all[_n].object_id == "zsk_thing" and _all[_n].y < zsl_deep ) {
             ArrayPush(zsl_busy,[_all[_n].x,_all[_n].y])
         }
         _n += 1

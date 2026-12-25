@@ -1,4 +1,4 @@
-# ZS Overhaul (v0.15.3, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.15.4, for ZERO Sievert 1.5.2)
 
 Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
@@ -87,6 +87,8 @@ In co-op everybody needs the same numbers.
 Co-op (the Co-op folder): when a player who joined sleeps, the clock moves for the whole squad and everybody gets a message with the new time.
 In the plain game only the host's sleep does that. If several players sleep at the same moment, the longest sleep counts, they don't add up.
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
+
+New in v0.15.4: fixes a second crash while loading into the Industrial Area (Last Train folder), and bosses that sometimes never showed up, such as the Behemoth at the Makeshift Camp (Bosses folder).
 
 New in v0.15.3: fixes a crash while loading into a raid on any map (Bosses folder).
 New in v0.15.2: a boss that has a legendary weapon fights with it, before it only sat in the loot (Tiers folder). Every player needs the update.
