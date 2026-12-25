@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'bosses'))
 import art, nest
 OUT = os.path.join(HERE, '..', 'Mods', 'ZS Overhaul - Bosses')
-VER = 'v0.15.0'
+VER = 'v0.15.3'
 
 # ---------------- numbers to tune ----------------
 # Health is before the game's own difficulty and co-op bonus. A normal Big has 500 health and 40 bite damage in this mod.
