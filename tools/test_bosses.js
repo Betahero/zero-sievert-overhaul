@@ -34,7 +34,7 @@ const g={ModApiGetVersion:()=>5,ShowMessage:s=>{throw Error(s)},ShowDebugMessage
  StructExists:(o,k)=>{assert(o);return k in o},StructGet:(o,k)=>{assert(typeof k==='string'&&k!=='');return o[k]},StructSet:(o,k,v)=>{o[k]=v},
  SpriteLoad:(n,f,c,rb,ox,oy)=>{const[w,h]=size(f);assert(w%c===0,f);own[n]={c,w:w/c,h};assert(ox>0&&ox<w/c&&oy>0&&oy<h);return n},
  SpriteGet:n=>{assert(own[n]||/^s_/.test(n),n);return n},ItemExists:()=>true,ChestExists:c=>c in CN,ChestAddSpecialItem:(c,i,p)=>special.push([c,i,p]),NpcSetBoss:(n,b)=>{assert(NEW[n]&&b);boss.push(n)},
- ObjectGetAllInstances:r=>r===-1||r===undefined?[{}]:r===-88?[{x:1500,y:700}]:typeof r==='string'?live.filter(n=>n.obj===r):typeof r==='number'?live.filter(n=>n.id===r):r&&r.id?[r]:[],
+ ObjectGetAllInstances:r=>r===-1||r===undefined?[{}]:r===-88?[{x:1500,y:700}]:typeof r==='string'?live.filter(n=>n.obj===r&&!n.asleep):typeof r==='number'?live.filter(n=>n.id===r):r&&r.id?[r]:[],
  ObjectAddScript:(o,e,f)=>{(ob[o]=ob[o]||{})[e]=f},EventAssignFunction:(e,f)=>{assert(!ev[e],'the game keeps one function per event');ev[e]=f},FilterAssignFunction:(e,f)=>{assert(!fl[e]);fl[e]=f},
  DrawSpriteExt:(...a)=>{assert(a.length===9&&a.slice(1).every(n=>typeof n==='number'&&!isNaN(n)));drawn.push(a)},CoopIsActive:()=>coop,CoopIsAuthority:()=>host,CoopGetPlayers:()=>[0],CoopGetPlayerInstance:()=>pl,
  CoopSettingRegister:(k,o)=>{assert(o.values.includes(o.default)&&o.values.length===o.labels.length);sets[k]=o.default},CoopGetSetting:k=>{assert(k in sets,k);return sets[k]},GameIsInRaid:()=>raid,Random:n=>{const r=roll.length?roll.shift():0;return Math.min(r,n)},CollisionWalkable:(x,y)=>walk(x,y),PointDistance:(a,b,c,d)=>Math.hypot(a-c,b-d),
@@ -70,9 +70,11 @@ const BOSS=new Set([...Object.values(HOME).flat().map(h=>h[1]),'arman','phantom'
 g.ev=ev;const frame=st=>{map.state=st;ob.obj_player.step_normal_event(pl)}
 const raidOn=(area,rolls=[],home=HOME[area],mark=false)=>{clear();gone=[];made=[];groups=[];pl.x=-2000;pl.y=0;map.area=area
  mk('obj_enemy_ghoul','ghoul',0,0);mk('obj_enemy_ghoul','ghoul',-1900,0);home.forEach(([o,n],i)=>mk(o,n,500+100*i,40,{quest_contract_is_me:mark}))
- ev.player_spawn();roll=rolls;state={old:1};things=[];lights=0;for(const st of [14,16,17])frame(st);assert.strictEqual(gone.length,0,'not before the quests have marked their targets');frame(18);frame(18);ev.map_generated(area,map,host);frame(19);for(let i=0;i<700&&g.zsb_nest_step>0&&g.zsb_nest_step<3;i++)frame(20);frame(21);pl.x=968;pl.y=248;ev.enter_raid();const here=live.slice(1).filter(m=>BOSS.has(m.npc_id)).map(m=>m.npc_id);tick(90);roll=[]
+ ev.player_spawn();roll=rolls;state={old:1};things=[];lights=0;for(const st of [14,16,17])frame(st);assert.strictEqual(gone.length,0,'not before the quests have marked their targets');frame(18);frame(18);ev.map_generated(area,map,host);frame(19);for(let i=0;i<700&&g.zsb_nest_step>0&&g.zsb_nest_step<3;i++)frame(20);frame(21);pl.x=968;pl.y=248;live.forEach(m=>{m.asleep=Math.hypot(m.x-pl.x,m.y-pl.y)>600});ev.enter_raid();const here=live.slice(1).filter(m=>BOSS.has(m.npc_id)).map(m=>m.npc_id);tick(90);roll=[]
  return{here,all:live.filter(m=>BOSS.has(m.npc_id)).map(m=>m.npc_id),brute:live.filter(m=>m.npc_id==='zso_brute').length}}
 ev.enter_raid();ev.enter_raid();assert.strictEqual(timers.length,1)
+// the tiny test map marks itself: nobody of ours comes, and the map's own enemies stay
+map.zso_small=true;{const q=raidOn(1,[0,0,0,0]);assert.deepStrictEqual([q.all,gone,q.brute,things.length],[['bandit_boss'],[],0,0])}delete map.zso_small
 // no boss: every spot is filled, by enemies that exist
 let r=raidOn(1,[25]);assert.deepStrictEqual([r.all,gone,made.map(m=>m[1])],[[],['bandit_boss'],[500,508]])
 // the settings page: never, or in every raid
