@@ -14,7 +14,7 @@ const MW=300,MH=300,IH=600 // a map of 300 x 300 tiles with 300 more rows for th
 function pc({owner=true,coop=false,area=3,doors=true,full=0,shared={},others=true,host=null,gates=2,hatch=true,rnd=Math.random,island=false}={}){
  const P={live:[],solids:[],inter:{},notes:[],timers:[],ev:{},ob:{},raid:false,id:1,shared,lights:{},targets:[],kept:[],calls:{},bag:[],dark:undefined,sounds:0,items:{},chests:{},traders:{},markers:0,drawn:[],texts:[],storm:false,storms:0,chance:undefined,filters:{},stop:20,peers:null}
  const T={indoor_floor:{},indoor_wall_below:{},indoor_wall_above:{}},nav=new Set();P.nav=nav;P.T=T
- const mk=(obj,x=0,y=0,o={})=>{const m={id:P.id++,obj,object_index:'i_'+obj,x,y,...o};P.live.push(m);return m};P.mk=mk
+ const mk=(obj,x=0,y=0,o={})=>{const mine=/^zs._thing$/.test(obj),m={id:P.id++,obj,object_index:mine?'obj_mod_generic':'i_'+obj,x,y,...(mine?{object_id:obj}:{}),...o};P.live.push(m);return m};P.mk=mk
  const gen=()=>P.live.find(m=>m.obj==='obj_map_generator'),born=s=>gen().state===21?s:'dummy'
  const tile=(l,x,y)=>{const c=Math.floor(x/16),r=Math.floor(y/16);assert(l in T,l);if(c<0||r<0||c>=MW||r>=IH)return -1;return T[l][c+','+r]??(l==='indoor_floor'&&r>=MH?(r<MH+full||(r<MH+20&&c<P.stop*2)?842:32):0)}
  const npc=n=>/^zso_/.test(n)?others:!NPCS||n in NPCS,item=i=>i in P.items||(/^zso_bp/.test(i)?others:!ITEMS||i in ITEMS),chest=c=>c in P.chests||(/^zso_/.test(c)?others&&c.startsWith('zso_drop'):!CHESTS||c in CHESTS)
@@ -26,7 +26,7 @@ function pc({owner=true,coop=false,area=3,doors=true,full=0,shared={},others=tru
   TraderAddItem:(t,i,n)=>{P.traders[t]=i},ChestExists:chest,ChestCreate:c=>{P.chests[c]={items:[],special:[]}},ChestSetName:()=>{},ChestSetSprite:(c,s)=>assert(/^s_/.test(s)),ChestSetItemCount:(c,a,b)=>assert(a<=b),ChestSetItemDropChance:(...a)=>assert(a.length===5),
   ChestAddItem:(c,i,r)=>{assert(item(i)&&['common','uncommon','rare','epic'].includes(r),i);P.chests[c].items.push([i,r])},ChestAddSpecialItem:(c,i,p)=>{assert(chest(c)&&item(i)&&p>0&&p<=100);(P.chests[c]??={items:[],special:[]}).special.push([i,p])},
   ObjectGetAllInstances:r=>{assert(r!==-1&&r!==undefined);return typeof r==='string'?P.live.filter(m=>m.object_index===r||m.obj===r):typeof r==='number'?P.live.filter(m=>m.id===r):[r]},
-  GetInstanceOfObject:n=>(P.live.find(m=>m.obj===n)||{id:-1}).id,TileGet:tile,
+  GetInstanceOfObject:n=>(assert(!/^zs._thing$/.test(n),'the game stops when it looks for a thing of a mod'),P.live.find(m=>m.obj===n)||{id:-1}).id,TileGet:tile,
   TileSet:(l,x,y,t)=>{assert(tile(l,x,y)!==-1&&t>=0&&t<3072);T[l][Math.floor(x/16)+','+Math.floor(y/16)]=t;return true},
   SolidAdd:(a,b,c,d)=>{assert(c>a&&d>b);P.solids.push([a,b,c,d]);assert(P.solids.length<400);return true},SolidRemove:(a,b,c,d)=>{const n=P.solids.length;P.solids=P.solids.filter(([x,y,u,v])=>!((x+u)/2>=a&&(x+u)/2<=c&&(y+v)/2>=b&&(y+v)/2<=d));assert.strictEqual(n-P.solids.length,1);return 1},
   ObjectCreate:()=>{},ObjectAddScript:(o,e,f)=>{P.ob[o+e]=f},ObjectSetScript:(o,e,f)=>{P.ob[o+e]=f},ObjectSpawn:(o,x,y)=>mk(o,x,y).id,
@@ -40,7 +40,7 @@ function pc({owner=true,coop=false,area=3,doors=true,full=0,shared={},others=tru
   NpcSetAiTarget:(n,t)=>{assert(owner&&typeof t==='number'&&typeof n==='number');const m=P.live.find(m=>m.id===n);if(m.state!=='human_general')return false;P.targets.push([n,t]);return true},GameIsInRaid:()=>P.raid,TimerExists:t=>t>0,TimerCreate:(s,f,r)=>P.timers.push(f),
   DrawRectangle:()=>{},DrawText:(x,y,t,c,a,z,ha,va)=>{assert(a===1&&z===1&&ha===1&&va===1);P.texts.push(t)},fa_center:1,fa_middle:1,Max:Math.max,FilterAssignFunction:(n,f)=>{assert(!P.filters[n]);P.filters[n]=f},
   EmissionSetChance:v=>{assert(owner);P.chance=v},EmissionIsActive:()=>P.storm,EmissionStart:()=>{assert(owner);if(P.storm)return false;P.storm=true;P.storms++;return true},DrawSpriteExt:(...a)=>{assert(a.length===9);P.drawn.push(a[0])},MAP_forest:1,MAP_makeshift_camp:2,MAP_industrial_area:3,MAP_swamp:4}
- for(const o of ['obj_enemy_ghoul','obj_enemy_ghoul_2','obj_enemy_zombie','obj_enemy_spider','obj_enemy_big','obj_npc_human_parent'])g[o]=o
+ for(const o of ['obj_enemy_ghoul','obj_enemy_ghoul_2','obj_enemy_zombie','obj_enemy_spider','obj_enemy_big','obj_npc_human_parent','obj_mod_generic'])g[o]=o
  vm.createContext(g);g.__tick=t=>{assert(Date.now()-t<=1000,'loop over a second');return true}
  const js=src.replace(/\bfunc\(/g,'function(').replace(/ and /g,' && ').replace(/ or /g,' || ').replace(/while \( (.*) \) \{/g,'while ( __tick(__t) && ($1) ) {').replace(/function\(([^)]*)\) \{/g,'function($1) { const __t=Date.now();')
  vm.runInContext('(function(){'+js+'})()',g,{filename:'Last Train'});P.g=g

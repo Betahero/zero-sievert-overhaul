@@ -432,7 +432,10 @@ zsb_far_from_players = func(_x,_y) {
 }
 
 -- A giant starts where a normal mutant already stands: that spot is reachable and in mutant land.
-zsb_place = func(_object,_id,_name,_hp) {
+-- The spots are noted while the map is made. Later the game puts everybody far from the players to sleep, and nobody
+-- asleep can be found.
+zsb_lairs = []
+zsb_find_lairs = func() {
     let _spots = []
     let _groups = [obj_enemy_ghoul,obj_enemy_wolf_brown,obj_enemy_boar,obj_enemy_blink,obj_enemy_spider]
     let _g = 0
@@ -444,6 +447,14 @@ zsb_place = func(_object,_id,_name,_hp) {
             _n += 1
         }
         _g += 1
+    }
+    return _spots
+}
+zsb_place = func(_object,_id,_name,_hp) {
+    let _spots = zsb_lairs
+    if ( ArrayLength(_spots) == 0 ) {
+        -- This computer has only just become the host.
+        _spots = zsb_find_lairs()
     }
     let _tries = 0
     while ( _tries < 40 and ArrayLength(_spots) > 0 ) {
@@ -577,12 +588,19 @@ ObjectAddScript("obj_player","step_normal_event",func(_player) {
     if ( zsb_rolled == false ) {
         let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
         if ( _map != undefined ) {
+            -- The tiny test map marks itself: no boss, no nest and no Brute there.
+            if ( _map.zso_small == true ) {
+                zsb_rolled = true
+                zsb_nest_box = false
+                return
+            }
             if ( _map.state == 17 and zsb_nest_box == undefined ) {
                 zsb_nest_look(_map)
             }
             if ( _map.state >= 18 ) {
                 zsb_rolled = true
                 if ( _map.state == 18 and CoopIsAuthority() ) {
+                    zsb_lairs = zsb_find_lairs()
                     zsb_choose(_map)
                 }
             }
@@ -594,6 +612,7 @@ ObjectAddScript("obj_player","step_normal_event",func(_player) {
 })
 EventAssignFunction("player_spawn",func() {
     zsb_rolled = false
+    zsb_lairs = []
     zsb_pick = ""
     zsb_nest_reset()
 })
@@ -646,6 +665,9 @@ EventAssignFunction("map_generated",func(_area,_generator,_owner) {
         CoopStateSet("nest_home",0)
         CoopStateSet("nest_open",0)
         let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
+        if ( _map.zso_small == true ) {
+            return
+        }
         let _sx = _map.train_stop_x * 96 + 8
         let _sy = _map.train_stop_y * 96 + 56
         let _down = 0
@@ -991,6 +1013,9 @@ zsb_bring = func(_id) {
 zsb_arrive = func() {
     let _map = zsb_self(GetInstanceOfObject("obj_map_generator"))
     if ( _map == undefined ) {
+        return
+    }
+    if ( _map.zso_small == true ) {
         return
     }
     if ( zsb_tries == 0 ) {

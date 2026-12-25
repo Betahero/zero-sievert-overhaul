@@ -94,6 +94,8 @@ In the plain game only the host's sleep does that. If several players sleep at t
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
 
 New in v0.16.0: a tiny test map with its own button on the travel screen (new Test Map folder). Run `Install screen files.bat` again to get the button.
+New in v0.15.4: fixes a second crash while loading into the Industrial Area (Last Train folder), and bosses that sometimes never showed up, such as the Behemoth at the Makeshift Camp (Bosses folder).
+
 New in v0.15.3: fixes a crash while loading into a raid on any map (Bosses folder).
 New in v0.15.2: a boss that has a legendary weapon fights with it, before it only sat in the loot (Tiers folder). Every player needs the update.
 New in v0.15.1: Object 12 keycards are much rarer. Before, three traders each had two of them every morning (Bunker folder).
