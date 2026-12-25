@@ -1,5 +1,5 @@
 # Adds the overhaul's screen files to the game, or takes them out again. Started by the two .bat files next to it.
-# It changes four of the game's own screen files, and only when they are exactly the ones of the game version below.
+# It changes five of the game's own screen files, and only when they are exactly the ones of the game version below.
 param([string]$Do = "install", [string]$Game = "", [switch]$NoWait)
 $ErrorActionPreference = "Stop"
 $version = "1.5.2"
@@ -12,6 +12,7 @@ $files = @(
     @{ name = "dlc_pet_screen.ui"; edit = "bag"; before = "b76555be6c3f65e8a2ee5d41d7fe50f69377d3e7ff77a1606b3201d2f8b17d1b"; after = "f691f2e9540c021d84dcd7ecc23001e1b5c7515efbfdc7981316a31f68903c62" }
     @{ name = "dlc_pet_inventory.ui"; edit = "bag"; before = "acd3c1480553b9ffa7d511b3a7bbbe5b9b7d6fc3d68ba3ecaad0bec89a623789"; after = "8d3104351b9cbf06b1a141a13134f6879a05f1a02687e37f9dad600ae897feb1" }
     @{ name = "mm_settings.ui"; edit = "settings"; before = "c79e40346dc6e826749dbef08f1189e2e4b95c500e7e23ae45e6e5baa60e5a27"; after = "ff83ca0a77b1df470cb6b779f06de6f41bda71dbc5ffbc19216c0d84914cad87" }
+    @{ name = "choose_map.ui"; edit = "testmap"; before = "2b8c5f065d61b318e6602cbdf5d4e979fb8e0cff48d7a3dcbbc47289c3440b8c"; after = "a3e19f3b34da88b0b6cae3735bf5e9375840b33278b84cae69c1ff8218dca1e6" }
 )
 
 function Stop-With($text) {
@@ -76,6 +77,7 @@ function Edit-Screen($bytes, $edit) {
     }
     if ($edit -like "*tracked*") { $text = Add-Line $text "zso_tracked.ui" }
     if ($edit -like "*settings*") { $text = Add-Line $text "zso_settings_key.ui" }
+    if ($edit -like "*testmap*") { $text = Add-Line $text "zso_testmap.ui" }
     return $utf8.GetBytes($text)
 }
 

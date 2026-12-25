@@ -1,14 +1,14 @@
-# ZS Overhaul (v0.15.4, for ZERO Sievert 1.5.2)
+# ZS Overhaul (v0.16.0, for ZERO Sievert 1.5.2)
 
-Install: copy the eleven folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
+Install: copy the twelve folders in `Mods` into `ZERO Sievert\Mods`, then switch them on in the game's Mods screen.
 Each folder is separate, so any part can be switched off. For co-op, every player needs the same folders.
 Then close the game and double-click `Screen files\Install screen files.bat`. See "Screen files" below.
 
 Blueprints: keep one in your backpack or stash, then craft at the hideout workbench under Extras (needs the Workshop module).
 The blueprint is not used up. Machined Gun Parts are sold by the traders.
 
-Screen files (the `Screen files` folder): a mod can't change the game's own screens, so this part changes four of the game's screen files.
-It gives you the bigger bag, putting items away with H, the settings page, and tracked items that lose their mark once you have enough.
+Screen files (the `Screen files` folder): a mod can't change the game's own screens, so this part changes five of the game's screen files.
+It gives you the bigger bag, putting items away with H, the settings page, the "Test map" button on the travel screen, and tracked items that lose their mark once you have enough.
 - Install: close the game, double-click `Install screen files.bat`. It looks for the game by itself and only changes files of game version 1.5.2.
   The game's own files are kept in `ZS Overhaul backups` in the game folder. `Remove screen files.bat` puts them back.
 - For co-op, every player runs it. The game compares these files when somebody joins.
@@ -84,10 +84,16 @@ the night train. Leave the phone alone and it is a normal raid.
 The times, the darkness and the number of enemies are at the top of `tools/last_train/init.script` and of the folder's own `init.script`.
 In co-op everybody needs the same numbers.
 
+Test map (the Test Map folder): a tiny clearing for trying things out, with nobody in it. Press "Test map" at the top of the conductor's travel screen (needs the screen files).
+The train stops there and two exits, marked by green smoke, are a few steps away. Stand in one for 5 seconds. In a squad the host picks the map.
+- Inside the game the trip still counts as the Forest: same loading picture and weather, and Forest quests can count it.
+- The size, the exits and the train stop are at the top of the folder's `init.script`. In co-op everybody needs the same numbers.
+
 Co-op (the Co-op folder): when a player who joined sleeps, the clock moves for the whole squad and everybody gets a message with the new time.
 In the plain game only the host's sleep does that. If several players sleep at the same moment, the longest sleep counts, they don't add up.
 If the host is in a raid while you sleep in the hideout, the clock stays as it is. The host and the sleeper both need this folder.
 
+New in v0.16.0: a tiny test map with its own button on the travel screen (new Test Map folder). Run `Install screen files.bat` again to get the button.
 New in v0.15.4: fixes a second crash while loading into the Industrial Area (Last Train folder), and bosses that sometimes never showed up, such as the Behemoth at the Makeshift Camp (Bosses folder).
 
 New in v0.15.3: fixes a crash while loading into a raid on any map (Bosses folder).
@@ -128,8 +134,9 @@ The Bosses folder too: `tools/build_bosses.py` and `tools/test_bosses.js`. Its p
 The Bunker folder: draw the plan in `tools/build_bunker.py`, run it, then run `node tools/test_bunker.js`. Its pictures are drawn by `tools/bunker/props.py`.
 The Last Train folder: draw the depot's plan in `tools/build_last_train.py`, run it, then run `node tools/test_last_train.js`. Its pictures are drawn by `tools/last_train/pictures.py`.
 The Co-op folder is written by hand: change its `init.script`, then run `node tools/test_coop.js`.
+The Test Map folder is written by hand too: change its `init.script`, then run `node tools/test_testmap.js`.
 Weapon Looks has its own too: `tools/build_looks.py <reference folder>` and `node tools/test_looks.js <reference folder>`. The pictures are
 drawn as text in `tools/looks/`, the names are in `tools/weapon_names.json` and `tools/build_looks.py`. The reference folder holds the
 game's own data and pictures, which are not in this repository.
-Screen files: change the `.ui` files in `Screen files/files`. After a game update, check the four edits in `screens.ps1` against the new files and
+Screen files: change the `.ui` files in `Screen files/files`. After a game update, check the five edits in `screens.ps1` against the new files and
 replace the version and the checksums there. The script stops without changing anything while they don't match.

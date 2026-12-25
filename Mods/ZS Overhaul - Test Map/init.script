@@ -1,0 +1,215 @@
+-- ZS Overhaul: Test Map
+-- A tiny map of its own: a clearing in the woods with the train on one side and two exits a few steps away.
+-- The button on the travel screen (Screen files, zso_testmap.ui) sets "go" and starts a Forest trip. This folder then
+-- takes over while the game makes the map: it leaves out the game's own Forest and cuts this clearing instead.
+if ( ModApiGetVersion() < 5 ) {
+    ShowMessage("ZS Overhaul needs ZERO Sievert 1.5 or newer.")
+    return
+}
+
+-- Everything is measured in squares of 96 pixels. The clearing is the corner of a circle (see zst_make):
+--   column  14 15 16 17 18 19
+--   row 14               .  .
+--   row 15            .  .  .
+--   row 16         .  .  .  .   the railway
+--   row 17      .  .  .  .  .
+--   row 18   .  .  .  .  .  .   the exits
+--   row 19   .  .  .  .  .  .
+zst_edge = 20
+zst_circle = 5
+-- the railway: row, where the train comes from, where it stops
+zst_rail = 16
+zst_rail_from = 28
+zst_rail_stop = 18
+-- where the exits are, in pixels
+zst_exits = [[1648,1800],[1872,1800]]
+
+-- The travel screen can only reach a mod through a setting. It is switched off again as soon as the trip has begun.
+CoopSettingRegister("go",{ label: "Next trip goes to the test map", values: [0,1], labels: ["No","Yes"], default: 0 })
+LanguageAddStrings("english","english.csv")
+
+-- The game has no name for the exit that a mod may use, so look up its number once.
+zst_exit = undefined
+zst_find_exit = func() {
+    let _n = 0
+    while ( _n < 4000 and zst_exit == undefined ) {
+        if ( ObjectGetName(_n) == "obj_extraction_point" ) {
+            zst_exit = _n
+        }
+        _n += 1
+    }
+}
+zst_find_exit()
+
+zst_self = func(_ref) {
+    if ( _ref == undefined or _ref == -1 ) {
+        return undefined
+    }
+    let _found = ObjectGetAllInstances(_ref)
+    if ( ArrayLength(_found) > 0 ) {
+        return _found[0]
+    }
+    return undefined
+}
+zst_map = func() {
+    return zst_self(GetInstanceOfObject("obj_map_generator"))
+}
+
+-- 0 not looked yet, 1 to 4 the clearing is being made, 5 the rest is made, -1 done or another map
+zst_step = 0
+zst_here = false
+zst_out = false
+zst_keep = undefined
+
+-- Writing to one place of a list only changes a copy, so every change makes a new list.
+zst_with = func(_list,_at,_value) {
+    let _new = []
+    let _n = 0
+    while ( _n < ArrayLength(_list) or _n <= _at ) {
+        if ( _n == _at ) {
+            ArrayPush(_new,_value)
+        } else {
+            ArrayPush(_new,_list[_n])
+        }
+        _n += 1
+    }
+    return _new
+}
+zst_put = func(_map,_name,_at,_value) {
+    _map[_name] = zst_with(_map[_name],_at,_value)
+}
+
+-- The game makes a map in numbered steps, and "area" says which map. Mods can't draw on the game's sheets, but can
+-- choose which sheet a step draws on and which map's rules it follows. That is enough to cut a clearing.
+zst_begin = func(_map) {
+    -- Bosses and other folders leave a map with this mark alone.
+    _map.zso_small = true
+    -- Nothing of the Forest: no buildings, no nests, no exits of its own.
+    zst_put(_map,"area_different_building",1,0)
+    zst_put(_map,"area_obj_total_amount",1,0)
+    zst_put(_map,"area_extraction_amount",1,0)
+    -- Step 1 with the Swamp's rules only lays the floor and opens all ground, on a sheet that nobody uses.
+    zst_put(_map,"area_tileset_floor_box",4,_map.area_tileset_floor_box[1])
+    zst_keep = _map.grid_map
+    _map.grid_map = _map.grid_zone
+    _map.area = 4
+    _map.state = 1
+    zst_step = 1
+}
+
+zst_make = func(_map) {
+    let _state = _map.state
+    if ( zst_step == 1 and _state == 2 ) {
+        _map.grid_map = zst_keep
+        -- Step 5 with the Power Plant's rules marks a circle around the train stop: centre at 30, 6 x train_start_y,
+        -- 20 wide each way. It goes on an empty sheet.
+        zst_keep = _map.grid_building
+        _map.grid_building = _map.grid_map_generated
+        _map.train_start_y = zst_circle
+        _map.area = 9
+        _map.state = 5
+        zst_step = 2
+        return
+    }
+    if ( zst_step == 2 and _state == 6 ) {
+        _map.grid_building = zst_keep
+        _map.area = 1
+        _map.state = 3
+        zst_step = 3
+        return
+    }
+    if ( zst_step == 3 and _state == 4 ) {
+        -- Step 4 opens the ground wherever its sheet has a mark. It gets the one with the circle, and only looks at
+        -- the first 20 rows and columns. What is left of the circle there is the clearing.
+        zst_keep = [_map.grid_train,_map.grid_train_w,_map.grid_train_h]
+        _map.grid_train = _map.grid_map_generated
+        _map.grid_train_w = zst_edge
+        _map.grid_train_h = zst_edge
+        zst_step = 4
+        return
+    }
+    if ( zst_step == 4 and _state == 5 ) {
+        _map.grid_train = zst_keep[0]
+        _map.grid_train_w = zst_keep[1]
+        _map.grid_train_h = zst_keep[2]
+        let _n = 0
+        while ( _n < 50 ) {
+            TileSet("railroad_layer",_n * 96 + 8,zst_rail * 96 + 8,1)
+            _n += 1
+        }
+        _map.train_start_x = zst_rail_from
+        _map.train_start_y = zst_rail
+        _map.train_stop_x = zst_rail_stop
+        _map.train_stop_y = zst_rail
+        _map.state = 6
+        zst_step = 5
+        return
+    }
+    if ( zst_step == 5 ) {
+        -- step 7 makes ponds, step 14 puts down the things Forest quests ask for
+        if ( _state == 7 or _state == 14 ) {
+            _map.state = _state + 1
+        }
+        if ( _state == 13 and zst_out == false ) {
+            zst_out = true
+            let _n = 0
+            while ( _n < ArrayLength(zst_exits) ) {
+                InstanceCreate(zst_exits[_n][0],zst_exits[_n][1],zst_exit)
+                _n += 1
+            }
+        }
+        -- step 17 makes the groups that walk around. The prologue has none.
+        if ( _state == 17 ) {
+            _map.area = 10
+        } else {
+            _map.area = 1
+        }
+    }
+}
+
+-- The game makes one step of a map every third frame, so nothing is missed here.
+ObjectAddScript("obj_player","step_normal_event",func(_player) {
+    if ( zst_step == -1 ) {
+        return
+    }
+    let _map = zst_map()
+    if ( _map == undefined ) {
+        return
+    }
+    if ( zst_step == 0 ) {
+        if ( _map.state == 0 and _map.area == 1 and CoopGetSetting("go") == 1 and zst_exit != undefined ) {
+            zst_here = true
+            zst_begin(_map)
+        } else {
+            zst_step = -1
+        }
+        return
+    }
+    zst_make(_map)
+    if ( _map.state >= 20 ) {
+        let _hud = zst_self(GetInstanceOfObject("obj_controller"))
+        if ( _hud != undefined ) {
+            zst_put(_hud,"map_nome",1,"map.area.zso_test")
+        }
+        zst_step = -1
+    }
+})
+EventAssignFunction("player_spawn",func() {
+    zst_step = 0
+    zst_here = false
+    zst_out = false
+})
+zst_off = func() {
+    if ( CoopGetSetting("go") == 1 and CoopIsAuthority() ) {
+        CoopSettingSet("go",0)
+    }
+}
+EventAssignFunction("enter_raid",func() {
+    zst_off()
+})
+EventAssignFunction("exit_train",func() {
+    if ( zst_here ) {
+        CoopNotice("Test map: walk into one of the two smoke columns to leave.",10)
+    }
+})
+ShowDebugMessage("[ZS Overhaul] test map loaded")
