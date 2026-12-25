@@ -155,8 +155,9 @@ zsb_help_left = 0
 zsb_help_at = undefined
 
 -- The game hands events a reference; this gets the enemy itself, so its values can be changed.
+-- GetInstanceOfObject answers -1 when there is none, and to the game -1 means "myself": it would hand back this mod instead.
 zsb_self = func(_ref) {
-    if ( _ref == undefined ) {
+    if ( _ref == undefined or _ref == -1 ) {
         return undefined
     }
     let _found = ObjectGetAllInstances(_ref)
