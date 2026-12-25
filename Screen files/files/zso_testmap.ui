@@ -1,0 +1,45 @@
+// ZS Overhaul: the Test map button on the travel screen. Loaded by one line at the end of choose_map.ui.
+// It switches the Test Map folder's setting on and starts a Forest trip, which that folder turns into the test map.
+// Without that folder, and for co-op guests, the button is hidden. (The game reports an error if this file builds nothing.)
+var zsoKey = "zsoverhaul.testmap:go"
+var zsoFound = false
+var zsoK = 0
+while (zsoK < CoopCfgKeyCount()) {
+	if (CoopCfgKeyAt(zsoK) == zsoKey) { zsoFound = true }
+	zsoK += 1
+}
+var zsoShow = zsoFound && !(CoopConnected() && !CoopIsHost())
+// Every other choice on this screen is a normal trip.
+if (zsoShow && CoopCfgValue(zsoKey) == "Yes") { CoopCfgCycle(zsoKey) }
+
+build UiButton {
+	kitSounds = true
+	identifier = "zso test map"
+	visible = zsoShow
+	active = zsoShow
+	ltrb = [1332, 28, 1712, 84]
+	fillAlpha = 0
+	borderSize = 0
+	captureClick = "action"
+	click = fn {
+		CallInherited()
+		if (CoopCfgValue("zsoverhaul.testmap:go") != "Yes") { CoopCfgCycle("zsoverhaul.testmap:go") }
+		data.map_selected = 1
+		NPCDialogueMapGo()
+	}
+	draw = fn {
+		MenuKitDraw("s_ui_panel", 0, drawLeft, drawTop, drawRight, drawBottom)
+	}
+	build UiText {
+		visible = zsoShow
+		translateLabel = false
+		font = "font_munro_32px"
+		label = "Test map"
+		hAlign = "center"
+		vAlign = "middle"
+		xy = ["50%", "50%"]
+		step = fn {
+			if (parent.__stateHover) { color = c_yellow } else { color = c_white }
+		}
+	}
+}
